@@ -35,12 +35,14 @@ const REC_FMT = {
   race: v => v.toFixed(2) + '초', dodge: v => v.toFixed(2) + '초', kart: v => `${Math.floor(v / 60)}:${(v % 60).toFixed(2).padStart(5, '0')}`, mine: v => v + '초', apple: v => v + '개', snake: v => '길이 ' + v,
   stack: v => v + '층', breakout: v => v + '단계', zombie: v => v.toLocaleString('ko-KR') + '점', plat: v => '스테이지 ' + v,
   setgame: v => v + '세트', memory: v => v.toLocaleString('ko-KR') + '점', spot: v => v.toLocaleString('ko-KR') + '점', mahjong: v => (v >= 60 ? `${Math.floor(v / 60)}분 ` : '') + `${Math.round(v % 60)}초`, tilematch: v => '레벨 ' + v,
+  surv: v => MetaCore.recText(v), archer: v => MetaCore.recText(v), neon: v => Math.round(v).toLocaleString('ko-KR') + '점',   // 키우기 게임: 진행 (8스테이지 45%) · 무한 질주 점수
 };
 /** 랭킹에서 고를 수 있는 싱글 기록 */
 const REC_GAMES = [['spot', ''], ['memory', ''], ['setgame', ''], ['mahjong', ''], ['tilematch', ''], ['pinball', ''], ['g2048', ''], ['fruit', ''], ['gem', ''], ['apple', ''], ['race', ''], ['mine:easy', ''], ['mine:normal', ''], ['mine:hard', ''],
   ['dodge:bullet', ''], ['dodge:bamboo', ''], ['snake', ''], ['stack', ''], ['breakout', ''], ['shisen', ''], ['rain', ''], ['rain:en', ''], ['mole', ''],
   ['shooter:easy', ''], ['shooter', ''], ['shooter:hard', ''], ['tetris', ''], ['tetris:normal', ''], ['zombie', ''], ['plat', ''], ['yacht', ''],
-  ['kart:sunny-speed', ''], ['kart:sunny-item', ''], ['kart:ice-speed', ''], ['kart:ice-item', ''], ['kart:desert-speed', ''], ['kart:desert-item', '']];
+  ['kart:sunny-speed', ''], ['kart:sunny-item', ''], ['kart:ice-speed', ''], ['kart:ice-item', ''], ['kart:desert-speed', ''], ['kart:desert-item', ''],
+  ['surv', ''], ['archer', ''], ['neon', '']];
 
 const DM_WHY = { notfriend: '친구에게만 귓속말을 보낼 수 있어요.', offline: '친구가 지금 접속해 있지 않아요. 접속하면 보낼 수 있어요.',
   limit: '너무 빨리 보내고 있어요. 잠깐 쉬었다가 보내 주세요.', nouser: '그 친구를 찾을 수 없어요.' };
