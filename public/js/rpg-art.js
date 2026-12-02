@@ -251,6 +251,9 @@ const RpgArt = (() => {
     chest: c => chestShape(c, '#b5733a', '#ffd34d'),
     chestG: c => chestShape(c, '#4b6bd8', '#ffd34d'),
     chestF: c => chestShape(c, '#3fb58f', '#ffffff'),
+    chestD: c => { chestShape(c, '#34b4ea', '#eafcff');                         // 다이아 상자 (v16.1)
+      poly(c, [-3.6, -5, -1.8, -7.6, 1.8, -7.6, 3.6, -5, 0, 0.8]); fs(c, lg(c, 0, -7.6, 0, 0.8, '#ffffff', '#8ff0ff', '#2a8fd0'), 0.9, '#163e7a');
+      c.fillStyle = '#ffffff'; star(c, -12, -12, 3, 1.1); c.fill(); star(c, 12.5, -8.5, 2.2, 0.8); c.fill(); star(c, 9, 10, 1.8, 0.7); c.fill(); },
     lock: c => { rr(c, -8, -2, 16, 13, 3); fs(c, '#9aa5b4', 1.5); c.beginPath(); c.arc(0, -2, 5.5, Math.PI, 0); c.lineWidth = 3; c.strokeStyle = INK; c.stroke(); c.lineWidth = 1.6; c.strokeStyle = '#c8d0dc'; c.stroke(); circ(c, 0, 4, 1.8); c.fillStyle = INK; c.fill(); },
     starOn: c => { star(c, 0, 0.8, 11, 5); fs(c, lg(c, 0, -11, 0, 11, '#fff3a6', '#ffb01a'), 1.5, '#9a5a08'); },
     starOff: c => { star(c, 0, 0.8, 11, 5); fs(c, '#3a4058', 1.5, '#262a3d'); },

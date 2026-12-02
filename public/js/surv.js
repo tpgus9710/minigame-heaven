@@ -355,6 +355,18 @@ const Surv = {
       if (it.k === 'chest' || it.k === 'gchest' || it.k === 'star' || it.k === 'clock') this.glow(c, it.k === 'gchest' ? 'gold' : it.k === 'clock' ? 'blue' : 'white', x, y, 22 * K, 1);
       c.drawImage(s, Math.round(x - s.width / 2), Math.round(y - s.height / 2 + bob));
     }
+    // 해골 궁수가 곧 쏘면 빨간 조준선 (쏘기 0.5초 전부터 점점 길어져요 · v16.1)
+    let aims = 0;
+    c.beginPath();
+    for (const e of g.en) {
+      if (e.k !== 'skel' || e.dead || e.cd > 0.5 || e.frz > 0 || !vis(e.x, e.y, 30)) continue;
+      const dx = h.x - e.x, dy = h.y - e.y, d = Math.hypot(dx, dy);
+      if (d >= 340 || d < 1) continue;
+      const L = Math.min(d, 240) * (0.35 + 0.65 * (1 - Math.max(0, e.cd) / 0.5)), ux = dx / d, uy = dy / d;
+      for (const sp of e.elite ? [-0.18, 0, 0.18] : [0]) { const co = Math.cos(sp), si = Math.sin(sp), vx = ux * co - uy * si, vy = ux * si + uy * co; c.moveTo(X(e.x), Y(e.y)); c.lineTo(X(e.x + vx * L), Y(e.y + vy * L)); }
+      if (++aims >= 14) break;
+    }
+    if (aims) { c.lineCap = 'round'; c.lineWidth = 4 * this.dpr; c.strokeStyle = 'rgba(40,0,0,.28)'; c.stroke(); c.lineWidth = 1.8 * this.dpr; c.strokeStyle = 'rgba(255,70,70,.75)'; c.stroke(); c.lineCap = 'butt'; }
     // 그림자 + 적 + 주인공 + 걸어 다니는 친구 (아래쪽이 앞으로)
     const list = [];
     for (const e of g.en) if (!e.dead && vis(e.x, e.y, e.r * 2.5)) list.push(e);
@@ -766,14 +778,46 @@ const Surv = {
     const tools = `<div class="rg-tools">
       <button class="rg-tool" data-act="svReroll" ${g.rer > 0 ? '' : 'disabled'}>${I('sv_reroll')}다시 뽑기 <b>${g.rer}</b></button>
       <button class="rg-tool" data-act="svSkip" ${g.skp > 0 ? '' : 'disabled'}>${I('sv_skip')}건너뛰기 <b>${g.skp}</b></button>
-      ${g.bnh > 0 || this.banMode ? `<button class="rg-tool ${this.banMode ? 'on' : ''}" data-act="svBanish" ${this.banMode || g.choices.some(x => x.t === 'wn' || x.t === 'pn') ? '' : 'disabled'}>${I('sv_banish')}봉인 <b>${g.bnh}</b></button>` : ''}</div>`;
+      ${g.bnh > 0 || this.banMode ? `<button class="rg-tool ${this.banMode ? 'on' : ''}" data-act="svBanish" ${this.banMode || g.choices.some(x => x.t === 'wn' || x.t === 'pn') ? '' : 'disabled'}>${I('sv_banish')}봉인 <b>${g.bnh}</b></button>` : ''}
+      <button class="rg-tool cbx" data-act="svCombo" data-from="pick">${I('sv_dex')}조합표</button></div>`;
     const sub = this.banMode ? '봉인할 새 무기 · 보조 장비 카드를 눌러요 (이번 판에 다시 안 나와요)' : `Lv ${g.h.lv} · 하나를 골라요${TOUCH ? '' : ' (1 · 2 · 3 키)'}`;
     const fz = g.choices.some(x => x.t === 'fuse'), ev = g.choices.some(x => x.t === 'evo');
     this.modal(`<div class="rg-box rg-pick${this.banMode ? ' ban' : ''}"><h3>${fz ? '합체할 수 있어요!' : ev ? '진화할 수 있어요!' : '레벨 업!'}</h3><p>${sub}</p><div class="rg-cards">${cards}</div>${tools}${this.buildRow()}</div>`);
   },
+  /** 판 도중 조합표 (v16.1): 도감에 등록한 것 + 이번 판에 가진 것만 보여요 (모르는 건 ?) · 지금 만들 수 있는 것부터 */
+  showCombo(from) {
+    const g = this.g; if (!g) return;
+    const sv = Meta.cur('surv'), have = new Set((sv && sv.dex) || []);
+    for (const w of g.w) { have.add('w:' + w.id); if (w.evo) have.add('e:' + w.id); if (w.fused) have.add('f:' + w.id); }
+    for (const p of g.p) have.add('p:' + p.id);
+    const W = id => g.w.find(x => x.id === id), Pp = id => g.p.find(x => x.id === id), made = id => g.w.some(x => x.id === id);
+    const runMain = MetaCore.SV_MAIN.find(id => made(id) || (g.gone && g.gone.has(id))), other = id => SV.W[id] && SV.W[id].main && id !== runMain;   // 다른 주무기는 이번 판에 못 얻어요
+    const ic = (key, s = 30) => RpgArt.img('extra', have.has(key) ? SurvArt.iconOf(key) : 'sv_q', s);
+    const cell = (key, held, lvTxt) => `<span class="rg-cbi ${held ? 'have' : ''}">${ic(key)}${lvTxt ? `<b>${lvTxt}</b>` : ''}</span>`;
+    const rows = [];
+    for (const id of MetaCore.SV_E) {                                 // 진화: 무기 Lv5 + 짝 보조 장비
+      const wd = SV.W[id], w = W(id), p = Pp(wd.pair), done = !!(w && w.evo), ready = !!(w && !w.evo && w.lv >= 5 && p);
+      const away = other(id), st = done ? 3 : ready ? 2 : away ? 0 : w && p ? 1.5 : w || p ? 1 : 0, ek = 'e:' + id;
+      const tip = done ? '진화했어요' : ready ? '레벨업 카드에 나와요!' : away ? `주무기가 ${esc(SV.nameOf(id))}일 때` : w ? (w.lv < 5 ? `${esc(SV.nameOf(id))} Lv5 까지 ${5 - w.lv}번 더` : '짝 보조 장비가 필요해요') : p ? '짝 무기가 필요해요' : '진화';
+      rows.push({ st, html: `<div class="rg-cbr ${done ? 'done' : ready ? 'ready' : st >= 1 ? 'part' : ''}">${cell('w:' + id, !!w, w ? (w.evo ? '★' : 'Lv' + w.lv) : '')}<em>+</em>${cell('p:' + wd.pair, !!p, p ? 'Lv' + p.lv : '')}<em class="to">→</em>${cell(ek, done)}<span><b>${have.has(ek) ? esc(wd.evo) : '???'}</b><small>${tip}</small></span></div>` });
+    }
+    for (const f of SV.FUSE) {                                         // 합체: 두 무기 모두 Lv5
+      const a = W(f.a), b = W(f.b), done = made(f.id), ready = !!(a && b && a.lv >= 5 && b.lv >= 5) && !done, fk = 'f:' + f.id, away = other(f.a) || other(f.b);
+      const st = done ? 3 : ready ? 2 : away ? 0 : a && b ? 1.5 : a || b ? 1 : 0, lvOf = w => (w ? (w.evo ? '★' : 'Lv' + w.lv) : '');
+      const tip = done ? '합체했어요' : ready ? '레벨업 카드에 나와요!' : away ? `주무기가 ${esc(SV.nameOf(other(f.a) ? f.a : f.b))}일 때` : a && b ? '둘 다 Lv5 까지 키워요' : a || b ? '짝 무기가 필요해요' : '합체';
+      rows.push({ st, html: `<div class="rg-cbr f ${done ? 'done' : ready ? 'ready' : st >= 1 ? 'part' : ''}">${cell('w:' + f.a, !!a, lvOf(a))}<em>+</em>${cell('w:' + f.b, !!b, lvOf(b))}<em class="to">→</em>${cell(fk, done)}<span><b>${have.has(fk) ? esc(f.n) : '???'}</b><small>${tip}</small></span></div>` });
+    }
+    rows.sort((p, q) => (q.st === 3 ? -1 : q.st) - (p.st === 3 ? -1 : p.st));      // 만들 수 있는 것 → 짝을 다 가진 것 → 하나 가진 것 → 나머지 → 이미 만든 것
+    const n = rows.filter(r => r.st >= 1 && r.st < 3).length;
+    this.comboOn = true;
+    this.modal(`<div class="rg-box rg-cbx"><h3>조합표</h3><p>${n ? `지금 가진 것으로 만들 수 있는 조합 <b>${n}</b>개 · 위에서부터` : '아직 짝을 가진 조합이 없어요'} · 모르는 건 ?</p>
+      <div class="rg-cbl">${rows.map(r => r.html).join('')}</div>
+      <div class="rg-btns"><button class="btn good" data-act="svComboX" data-from="${from === 'pause' ? 'pause' : 'pick'}">돌아가기</button></div></div>`);
+  },
+  comboClose(from) { this.comboOn = false; if (from === 'pause') this.leave(); else if (this.g && this.g.phase === 'pick') this.showPick(); else this.modal(null); },
   pick(i) {
     const g = this.g;
-    if (!g || g.phase !== 'pick') return;
+    if (!g || g.phase !== 'pick' || this.comboOn) return;
     if (this.banMode) {
       const ch = g.choices[i];
       if (!ch || (ch.t !== 'wn' && ch.t !== 'pn')) { toast('새 무기 · 새 보조 장비 카드만 봉인할 수 있어요'); return; }
@@ -891,7 +935,9 @@ const Surv = {
   },
   leave() {
     if (this.mode !== 'play' || !this.g || this.ended) return false;
+    this.comboOn = false;
     this.modal(`<div class="rg-box rg-end"><h3>일시 정지</h3><p>그만두면 지금까지 주운 동전만큼 골드를 받아요. 스테이지는 깨지 못한 걸로 쳐요.</p>${this.buildRow()}
+      <div class="rg-tools"><button class="rg-tool" data-act="svCombo" data-from="pause">${RpgArt.img('extra', 'sv_dex', 18)}조합표</button></div>
       <div class="rg-btns"><button class="btn good" data-act="svResume">계속하기</button><button class="btn ghost" data-act="svQuit">그만하기</button></div></div>`);
     return true;
   },
@@ -923,7 +969,9 @@ Object.assign(ACT, {
   svHome: () => Surv.backHome(),
   svAgain: () => { const s = Surv.run ? Surv.run.stage : 1, d = Surv.run ? Surv.run.diff : 2; Surv.backHome(); Surv.begin(s, svNextDiff(s, d)); },
   svNext: () => { const s = Surv.run ? Surv.run.stage + 1 : 1, d = Surv.run ? Surv.run.diff : 2; Surv.backHome(); Surv.home.stage = s; Surv.begin(s, svNextDiff(s, d)); },
-  svResume: () => Surv.modal(null),
+  svResume: () => { Surv.comboOn = false; Surv.modal(null); },
+  svCombo: el => Surv.showCombo(el.dataset.from),
+  svComboX: el => Surv.comboClose(el.dataset.from),
   svQuit: () => Surv.finish(true),
 });
 window.addEventListener('resize', () => { if (S.screen === 'surv' && !Surv.over) { requestAnimationFrame(() => { RpgScreen.fit('surv'); Surv.resize(false); }); setTimeout(() => { RpgScreen.fit('surv'); Surv.resize(false); if (Surv.mode === 'home') Surv.home.render(); }, 250); } });
@@ -938,8 +986,10 @@ register('surv', {
   key: e => {
     if (Surv.mode !== 'play' || !Surv.g || e.repeat) return;
     const ph = Surv.g.phase;
+    if (Surv.comboOn) { if (e.code === 'Escape' || e.code === 'Enter') Surv.comboClose(ph === 'pick' ? 'pick' : 'pause'); return; }
     if (ph === 'pick') {
       if (/^Digit[1-3]$/.test(e.code)) Surv.pick(+e.code.slice(5) - 1);
+      else if (e.code === 'KeyC') Surv.showCombo('pick');
       else if (e.code === 'KeyR') Surv.reroll();
       else if (e.code === 'KeyX') Surv.skip();
       else if (e.code === 'KeyB') Surv.banToggle();

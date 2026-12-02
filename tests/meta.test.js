@@ -1,7 +1,8 @@
-// 🎒 키우기 게임 저장 검사 (v16.0) — 규칙 public/js/shared/meta-core.js + 서버 lib/meta.js
+// 🎒 키우기 게임 저장 검사 (v16.1) — 규칙 public/js/shared/meta-core.js + 서버 lib/meta.js
 //  - 처음 저장(기본 장비) · 능력치 · 강화 · 합성(재료 골드 돌려받기) · 자동 합성 · 판매 · 상자 · 재능 · 기체 · 튜닝
 //  - 판 결과는 실제로 흐른 시간으로 줄여요 (빨리 끝냈다고 속일 수 없어요) · 처음 깨면 보석 + 장비 · 순위 기록은 서버가
-//  - v16 생존 특공대: 30스테이지 · 난이도(하 · 중 · 상 · 지옥) · 도감 · 판 재능 · 강화 대성공 · 신화 등급 · v1 저장 옮기기
+//  - v16 생존 특공대: 30스테이지 · 난이도(하 · 중 · 상 · 지옥) · 도감 · 판 재능 · 강화 대성공 · 레전더리 등급 · v1 저장 옮기기
+//  - v16.1: 신화(7번째) 등급 · 합성 재료 고르기 · 🔒 잠금 · 다이아 상자 · 10개 뽑기 할인 · 50개마다 확정 뽑기권
 let fails = 0;
 const ok = (c, m, x = '') => { console.log((c ? '  ✅ ' : '  ❌ ') + m, c ? '' : x); if (!c) fails++; };
 const M = require('../public/js/shared/meta-core');
@@ -80,7 +81,7 @@ console.log('▶ 상자 · 재능 · 부활');
 console.log('▶ 저장 고치기 (norm)');
 {
   const s = M.norm('surv', { gold: -5, gem: 'x', items: [{ u: 1, id: 'saber', r: 9, lv: 999 }, { u: 1, id: 'saber' }, { u: 3, id: 'nope' }, null], eq: { weapon: 7, armor: 1 }, tal: { atk: 99, zz: 3 }, prog: [2, -1], run: { id: 5 } }, NOW);
-  ok(s.gold === 0 && s.gem === 0 && s.items.length === 1 && s.items[0].r === 5 && s.items[0].lv === 60, '이상한 값은 고쳐요 (등급은 신화 · 레벨 60 까지)');
+  ok(s.gold === 0 && s.gem === 0 && s.items.length === 1 && s.items[0].r === 6 && s.items[0].lv === 70, '이상한 값은 고쳐요 (등급은 신화 · 레벨 70 까지)');
   ok(s.eq.weapon === 1 && !s.eq.armor && s.tal.atk === 20 && !s.tal.zz && s.prog[0] === 1 && s.prog[1] === 0 && s.run === null, '칸이 안 맞는 장착 · 모르는 재능은 버려요');
   ok(M.norm('surv', { items: [] }, NOW).eq.weapon > 0, '무기가 없으면 기본 무기를 줘요');
   ok(M.norm('zzz', {}, NOW) === null, '모르는 게임 → null');
@@ -162,13 +163,73 @@ console.log('▶ v16 생존 특공대: 난이도 · 도감 · 재능 · 대성�
   ok(r.ok && w.lv === lv0 + 2 && r.out.great === 1 && r.out.buys === 1, `강화 대성공: 한 번 값으로 +2 (${lv0} → ${w.lv})`);
   r = M.act('surv', s2, 'up', { u: w.u, n: 3 }, seq(0.9), NOW);
   ok(r.ok && r.out.n === 3 && r.out.great === 0, '보통은 +1씩');
-  // 신화 · 주무기 등급
+  // 레전더리 · 신화 · 주무기 등급
   const m = { ...s2, items: [{ u: 1, id: 'blaster', r: 5, lv: 1 }], eq: { weapon: 1 } };
-  ok(M.RAR.length === 6 && M.RAR[5].n === '신화' && M.stats('surv', m).startLv === 5 && M.stats('surv', m).mainK === 1.45, '신화 무기: 판 시작 Lv5 · 주무기 피해 +45%');
+  ok(M.RAR[5].n === '레전더리' && M.stats('surv', m).startLv === 5 && M.stats('surv', m).mainK === 1.45, '레전더리 무기 (v16 의 신화): 판 시작 Lv5 · 주무기 피해 +45%');
+  m.items[0].r = 6;
+  ok(M.RAR.length === 7 && M.RAR[6].n === '신화' && M.RAR[6].max === 70 && M.stats('surv', m).startLv === 6 && M.stats('surv', m).mainK === 1.6, '신화 무기 (v16.1): 판 시작 Lv6 · 주무기 피해 +60% · 최대 Lv70');
   // v1 → v2 옮기기 (v15 저장)
   const old = { gold: 500, gem: 40, clear: 4, first: 0b1011, prog: [1, 1, 1, 1, 0.5, 0, 0, 0, 0, 0], items: [], eq: {}, tal: { atk: 3 } };
   const v2 = M.norm('surv', old, NOW);
   ok(v2.v === 2 && v2.clear === 4 && v2.best.slice(0, 5).join() === '2,2,2,2,0' && v2.fd[0] === 2 && v2.fd[2] === 0 && v2.fd[3] === 2 && v2.prog[4] === 0.5 && v2.gold === 500, `v15 저장 → v16 (깬 스테이지는 「중」 기록 · 첫 클리어 표시 그대로)`);
+}
+
+console.log('▶ v16.1 신화 · 합성 재료 고르기 · 잠금 · 다이아 상자 · 10개 · 확정 뽑기권');
+{
+  ok([M.MAIN_LV, M.MAIN_K, M.ARCH_AB, M.SELL].every(a => a.length === M.RAR.length) && Object.values(M.PERK).every(p => p.v.length === M.RAR.length - 2), '등급마다 표가 다 있어요 (주무기 · 궁수 어빌리티 · 판매 · 덤)');
+  const odds = M.CHEST.dia.odds, tot = odds.reduce((a, b) => a + b, 0);
+  ok(M.CHEST.dia.cost === 300 && Math.abs(tot - 100) < 1e-9 && odds[6] === 0.001 && odds[5] === 0.5 && odds[4] === 5 && odds[3] === 35 && odds[0] + odds[1] === 0, `다이아 상자 300 · 신화 0.001% · 레전더리 0.5% · 전설 5% · 영웅 35% · 나머지 희귀 (합 ${tot})`);
+  ok(M.chestCost('gem', 10) === 1080 && M.chestCost('dia', 10) === 2700 && M.chestCost('gold', 10) === 13500 && M.chestCost('dia', 1) === 300, '10개 한 번에 = 10% 할인');
+  const s = M.fresh('surv', NOW); s.gem = 2700 * 5 + 300 * 3; s.gold = 0;
+  let r = M.act('surv', s, 'chest', { k: 'dia', n: 10 }, () => 0.5, NOW);
+  ok(r.ok && r.out.items.length === 10 && s.items.length === 12 && s.gem === 2700 * 4 + 900 && s.pity.dia === 10 && !r.out.tix && r.out.items.every(it => it.r === 2), `다이아 10개: 보석 2,700 · 10개 받기 · 50개 셈 10 (희귀 ${r.out.items.filter(x => x.r === 2).length})`);
+  for (let i = 0; i < 4; i++) r = M.act('surv', s, 'chest', { k: 'dia', n: 10 }, () => 0.5, NOW);
+  ok(r.ok && r.out.tix === 1 && s.tix.dia === 1 && s.pity.dia === 0, '50개째에 레전더리 확정 뽑기권 1장 · 다시 0부터');
+  r = M.act('surv', s, 'chest', { k: 'dia' }, () => 0.99999999, NOW);
+  ok(r.ok && r.out.item.r === 6 && s.pity.dia === 1, '아주 운 좋으면 신화 (0.001%)');
+  r = M.act('surv', s, 'tix', { k: 'dia' }, () => 0.1, NOW);
+  ok(r.ok && r.out.sure && r.out.item.r === 5 && !s.tix.dia, '확정 뽑기권 → 레전더리');
+  ok(M.act('surv', s, 'tix', { k: 'dia' }, Math.random, NOW).why === 'notix' && M.act('surv', s, 'tix', { k: 'gold' }, Math.random, NOW).why === 'bad', '뽑기권이 없으면 notix · 보급 상자는 뽑기권 없음');
+  s.gem = 120 * 49; s.pity = {}; s.items = s.items.slice(0, 5);
+  for (let i = 0; i < 49; i++) M.act('surv', s, 'chest', { k: 'gem' }, () => 0.5, NOW);
+  ok(s.pity.gem === 49 && !s.tix.gem, '보석 상자 49개 → 아직');
+  s.gem = 1080; s.items = s.items.slice(0, 5);
+  r = M.act('surv', s, 'chest', { k: 'gem', n: 10 }, () => 0.5, NOW);
+  ok(r.ok && r.out.tix === 1 && s.tix.gem === 1 && s.pity.gem === 9, '10개로 50을 넘으면 뽑기권 · 남은 9개는 다음으로');
+  r = M.act('surv', s, 'tix', { k: 'gem' }, () => 0.3, NOW);
+  ok(r.ok && r.out.item.r === 4, '보석 상자 확정 뽑기권 → 전설');
+  s.gem = 99999; while (s.items.length < M.INV_MAX - 5) s.items.push({ u: s.seq++, id: 'belt', r: 0, lv: 1 });
+  ok(M.act('surv', s, 'chest', { k: 'dia', n: 10 }, Math.random, NOW).why === 'full10' && M.act('surv', s, 'chest', { k: 'dia' }, Math.random, NOW).ok, '10개는 가방에 10칸이 있어야 · 1개는 돼요');
+  ok(M.act('surv', s, 'chest', { k: 'free', n: 10 }, Math.random, NOW + M.FREE_MS * 2).out.items.length === 1, '무료 상자는 10개 뽑기 없음');
+  const n = M.norm('surv', JSON.parse(JSON.stringify({ ...s, pity: { dia: 77, gem: 3, zz: 5 }, tix: { gem: 2, hack: 9 } })), NOW);
+  ok(n.pity.dia === 49 && n.pity.gem === 3 && !n.pity.zz && n.tix.gem === 2 && !n.tix.hack, '저장 고치기: 셈은 49까지 · 모르는 상자는 버려요');
+}
+{
+  // 합성 재료 직접 고르기 · 잠금
+  const s = M.fresh('surv', NOW); s.gold = 0;
+  const mk = (lv, lk) => { const it = { u: s.seq++, id: 'tglove', r: 3, lv }; if (lk) it.lk = 1; s.items.push(it); return it; };
+  const a = mk(10), b = mk(30), c = mk(5), d = mk(20, true), e = mk(15);
+  let r = M.act('surv', s, 'merge', { us: [a.u, e.u, c.u] }, Math.random, NOW);
+  ok(r.ok && a.r === 4 && a.lv === 10 && !s.items.includes(e) && !s.items.includes(c) && s.items.includes(b) && s.gold === M.spentTo(15) + M.spentTo(5), '고른 재료 2개만 써요 (레벨 그대로 · 강화 골드 돌려받기)');
+  ok(M.act('surv', s, 'merge', { us: [b.u, d.u, mk(1).u] }, Math.random, NOW).why === 'lkitem', '🔒 잠근 장비는 재료로 못 써요');
+  ok(M.act('surv', s, 'sell', { u: d.u }, Math.random, NOW).why === 'lkitem', '🔒 잠근 장비는 못 팔아요');
+  r = M.act('surv', s, 'lock', { u: d.u }, Math.random, NOW);
+  ok(r.ok && r.out.lk === false && !d.lk, '잠금 풀기');
+  r = M.act('surv', s, 'lock', { u: b.u }, Math.random, NOW);
+  ok(r.ok && r.out.lk === true && b.lk === 1 && M.norm('surv', JSON.parse(JSON.stringify(s)), NOW).items.find(x => x.u === b.u).lk === 1, '잠그기 · 저장해도 그대로');
+  // 자동 합성: 잠근 것은 빼고 · max 까지만
+  const t = M.fresh('surv', NOW);
+  for (let i = 0; i < 9; i++) t.items.push({ u: t.seq++, id: 'boots', r: 3, lv: i + 1 });
+  t.items[2 + 3].lk = 1;                                                  // 하나 잠그기 (boots 4)
+  r = M.act('surv', t, 'mergeAll', { max: 4 }, Math.random, NOW);
+  const boots = t.items.filter(x => x.id === 'boots');
+  ok(r.ok && r.out.n === 2 && boots.filter(x => x.r === 4).length === 2 && boots.some(x => x.lk && x.r === 3) && !boots.some(x => x.r === 5), `자동 합성 (전설까지만): 잠근 것은 그대로 · ${r.out && r.out.n}번`);
+  const t2 = M.fresh('surv', NOW);
+  for (let i = 0; i < 9; i++) t2.items.push({ u: t2.seq++, id: 'boots', r: 4, lv: i + 1 });
+  ok(M.act('surv', t2, 'mergeAll', { max: 4 }, Math.random, NOW).why === 'nomerge', '전설까지만이면 전설 3개는 안 건드려요');
+  r = M.act('surv', t2, 'mergeAll', {}, Math.random, NOW);
+  ok(r.ok && r.out.n === 4 && t2.items.filter(x => x.id === 'boots' && x.r === 6).length === 1, `끝까지: 전설 9개 → 레전더리 3개 → 신화 1개 (${r.out && r.out.n}번)`);
+  ok(M.act('surv', t2, 'merge', { us: t2.items.filter(x => x.r === 6).map(x => x.u).concat([1, 2]).slice(0, 3) }, Math.random, NOW).ok === false, '신화는 더 합성 못 해요');
 }
 
 console.log('▶ 서버 (lib/meta.js)');
