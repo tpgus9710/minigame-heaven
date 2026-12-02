@@ -1,11 +1,11 @@
 /* ═════════════ 🎒 키우기 게임 (v15.0) — 생존 특공대 · 궁수 던전 · 네온 호라이즌 ═════════════
  * 판 크기는 js 가 남는 높이에 딱 맞춰요 (--rpg-h) · 홈 화면(js/rpg-home.js) · 판 위 창(레벨업 · 결과)
- * 등급 색: 일반 회색 · 고급 초록 · 희귀 파랑 · 영웅 보라 · 전설 주황 */
+ * 등급 색: 일반 회색 · 고급 초록 · 희귀 파랑 · 영웅 보라 · 전설 주황 · 신화 빨강 (v16) */
 .rpg-wrap{position:relative;height:var(--rpg-h,72vh);min-height:300px;border-radius:20px;overflow:hidden;background:var(--panel);border:1px solid var(--line);
   box-shadow:var(--shadow);display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
 .rpg-wrap .hidden{display:none!important}
 .rpg-wrap img.ri{display:inline-block;vertical-align:middle;-webkit-user-drag:none;pointer-events:none}
-.r0{--rc:#9aa5b4;--rd:#5d6573} .r1{--rc:#3ec27f;--rd:#1f7a4c} .r2{--rc:#3d9bff;--rd:#1e5bb5} .r3{--rc:#a35cff;--rd:#5d2aa8} .r4{--rc:#ffab1a;--rd:#b56a06}
+.r0{--rc:#9aa5b4;--rd:#5d6573} .r1{--rc:#3ec27f;--rd:#1f7a4c} .r2{--rc:#3d9bff;--rd:#1e5bb5} .r3{--rc:#a35cff;--rd:#5d2aa8} .r4{--rc:#ffab1a;--rd:#b56a06} .r5{--rc:#ff4d6d;--rd:#a01834}
 
 /* ── 홈 ── */
 .rh{display:flex;flex-direction:column;height:100%;min-height:0}
@@ -100,8 +100,8 @@
 /* ── 판 (캔버스) ── */
 .rpg-play{position:absolute;inset:0;touch-action:none}
 .rpg-cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.rg-modal{position:absolute;inset:0;z-index:25;display:grid;place-items:center;padding:12px;background:rgba(5,7,15,.58);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);overflow:auto}
-.rg-box{width:min(420px,100%);text-align:center;color:#eef0ff}
+.rg-modal{position:absolute;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;padding:12px;background:rgba(5,7,15,.58);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);overflow:auto}
+.rg-box{width:min(420px,100%);text-align:center;color:#eef0ff;margin:auto 0;flex:none}
 .rg-box h3{margin:0 0 4px;font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:400;font-size:30px;letter-spacing:.02em;text-shadow:0 3px 0 rgba(0,0,0,.35)}
 .rg-box > p{margin:0 0 12px;color:#b9c0e6;font-size:13.5px}
 .rg-cards{display:flex;flex-direction:column;gap:9px}
@@ -142,6 +142,98 @@
 .rpg-wrap.short .rh-sh-ic.big{width:76px;height:76px;margin-bottom:4px} .rpg-wrap.short .rh-sh-ic.big img{width:62px;height:62px}
 .rh-tal-c b small{white-space:nowrap}
 @media (max-height:560px){.rh-stage{aspect-ratio:2.6/1}.rh-st-t b{font-size:21px}.rh-go{padding:9px;font-size:19px}.rh-info b{font-size:15px}.rh-dots{margin:7px 0}.rh-first{margin:7px 0}.rg-card{padding:7px 11px}.rg-card .rg-ic{width:44px;height:44px}.rg-box h3{font-size:24px}}
+
+/* ═════════ v16 생존 특공대: 챕터 · 난이도 · 도감 · 레벨업 도구 · 상자 룰렛 · 결과 ═════════ */
+.rh-chs{display:flex;align-items:center;gap:6px;margin:0 0 9px;flex-wrap:wrap}
+.rh-left{min-width:0}
+.rpg-wrap.short .rh-battle.d .rh-dfs{margin-bottom:6px} .rpg-wrap.short .rh-df{padding:5px 2px;font-size:14px} .rpg-wrap.short .rh-battle.d .rh-info div{padding:4px 3px} .rpg-wrap.short .rh-battle.d .rh-info b{font-size:14px}
+.rpg-wrap.short .rh-battle.d .rh-first{margin:6px 0;font-size:12px} .rpg-wrap.short .rh-battle.d .rh-go{padding:8px;font-size:18px} .rpg-wrap.short .rh-battle.d .rh-tip{display:none} .rpg-wrap.short .rh-battle.d .rh-dots{margin:4px 0 6px}
+.rpg-wrap.short .rh-ch{padding:3px 9px} .rpg-wrap.short .rh-ch small{display:none}
+.rh-ch{display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:5px 11px 5px 10px;border-radius:13px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font:inherit;cursor:pointer;line-height:1.15}
+.rh-ch b{font-size:13px;color:var(--text);display:inline-flex;align-items:center;gap:2px} .rh-ch small{font-size:11px;font-weight:700}
+.rh-ch{position:relative} .rh-ch.on{border-color:var(--info);box-shadow:0 0 0 2px color-mix(in srgb,var(--info) 30%,transparent) inset} .rh-ch:disabled{opacity:.45;cursor:default}
+.rh-conq{margin-left:auto;font-size:12.5px;color:var(--muted);font-weight:700} .rh-conq b{color:var(--warn);font-size:15px}
+.rh-dots i{cursor:pointer} .rh-dots i.u{background:#ff8a1a} .rh-dots i.h{background:#ff3b5c;box-shadow:0 0 6px #ff3b5c}
+.rh-dfs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 9px}
+.rh-df{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;padding:8px 2px;border-radius:13px;border:2px solid color-mix(in srgb,var(--dc) 45%,var(--line));background:var(--panel2);color:var(--dc);font:inherit;font-weight:900;font-size:15px;cursor:pointer}
+.rh-df.on{background:var(--dc);border-color:var(--dc);color:#fff;box-shadow:0 4px 14px color-mix(in srgb,var(--dc) 40%,transparent)}
+.rh-df.lock{opacity:.5;filter:grayscale(.5)} .rh-df .ok{position:absolute;top:-6px;right:-4px;width:17px;height:17px;border-radius:50%;background:var(--good);color:#fff;font-style:normal;font-size:11px;line-height:17px;box-shadow:0 0 0 2px var(--panel)}
+.rh-info b.hell{color:#ff3b5c}
+.rh-go.hard{background:linear-gradient(180deg,#ff9a3a,#e8661a);border-color:#e8661a;box-shadow:0 4px 0 #a8460e,0 8px 20px rgba(255,138,26,.3)}
+.rh-go.hell{background:linear-gradient(180deg,#ff4d6d,#c8143c);border-color:#c8143c;box-shadow:0 4px 0 #8a0a24,0 8px 22px rgba(255,59,92,.4)}
+.rh-tip.hell{color:#ff5a78}
+.rh-lvup{display:inline-block} .rh-lvup.up{animation:rhPop .45s ease-out} .rh-lvup.great{color:#ffb01a!important;font-weight:900;animation:rhGreat .8s ease-out}
+@keyframes rhPop{40%{transform:scale(1.25)}} @keyframes rhGreat{0%{transform:scale(1)}30%{transform:scale(1.5) rotate(-4deg);text-shadow:0 0 12px #ffcf4d}60%{transform:scale(1.2) rotate(3deg)}}
+/* 도감 */
+.rh-dex{max-width:980px;margin:0 auto}
+.rh-dex-h{display:flex;align-items:center;gap:12px;margin-bottom:6px} .rh-dex-h > div:first-child{flex:1;min-width:0}
+.rh-dex-h b{font-size:17px} .rh-dex-h b span{color:var(--warn)} .rh-dex-h small{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+.rh-seg{flex:none;display:flex;padding:3px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.rh-seg button{border:0;background:none;color:var(--muted);font:inherit;font-weight:800;font-size:13px;padding:6px 11px;border-radius:9px;cursor:pointer} .rh-seg button.on{background:var(--info);color:#fff}
+.rh-dex section{margin-top:12px} .rh-dex h4{margin:0 0 7px;font-size:14px;display:flex;align-items:baseline;gap:6px} .rh-dex h4 small{color:var(--muted);font-weight:700;font-size:12px} .rh-dex h4 em{margin-left:auto;font-style:normal;font-size:11.5px;color:var(--info);font-weight:700}
+.rh-dxg{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px}
+.rh-dx{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;border-radius:13px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font:inherit;cursor:pointer;min-width:0}
+.rh-dx b{font-size:11px;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rh-dx img{opacity:.55}
+.rh-dx small{position:absolute;top:3px;right:4px;font-size:10px;font-weight:800;display:flex;align-items:center;gap:1px}
+.rh-dx.got{color:var(--text);background:linear-gradient(180deg,color-mix(in srgb,var(--info) 14%,var(--panel2)),var(--panel2))} .rh-dx.got img{opacity:1}
+.rh-dx.got.e{border-color:#e0b030;background:linear-gradient(180deg,rgba(255,200,60,.2),var(--panel2))} .rh-dx.got.f{border-color:#b56aff;background:linear-gradient(180deg,rgba(181,106,255,.2),var(--panel2))} .rh-dx.got.h{border-color:#ff5a9a;background:linear-gradient(135deg,rgba(255,90,154,.22),rgba(127,227,255,.18),var(--panel2))}
+.rh-cbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
+.rh-cb{display:flex;align-items:center;gap:3px;padding:6px 9px;border-radius:13px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font:inherit;cursor:pointer;text-align:left;min-width:0}
+.rh-cb em{font-style:normal;font-weight:900;color:var(--muted);font-size:13px} .rh-cb em.to{color:var(--warn)} .rh-cb b{margin-left:5px;font-size:12.5px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rh-cb-i{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--panel);flex:none} .rh-cb-i img{opacity:.45} .rh-cb-i.got img{opacity:1}
+.rh-sh-ic.dx{--rc:#5a64a8;--rd:#2a3060} .rh-dxs.got .rh-sh-ic.dx{--rc:#3d9bff;--rd:#1e5bb5}
+.rh-dxs .rh-sh-top small{color:var(--info)} .rh-dxs .rh-sh-top span{color:var(--good)}
+.rh-dx-l{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.rh-dx-l li{display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:11px;background:var(--panel2);font-size:13px} .rh-dx-l li b{flex:none;color:var(--warn);font-size:12px;min-width:34px}
+.rh-dx-l li.cb em{font-style:normal;font-weight:800;color:var(--muted);font-size:12px} .rh-dx-l li.cb span{margin-left:4px;font-weight:800} .rh-dx-l li.lk{color:var(--muted)}
+/* 레벨업 창 */
+.rg-card.fuse{border-color:#c77dff;background:linear-gradient(180deg,#3e1f63,#241238);box-shadow:0 0 0 1px #c77dff66,0 6px 24px rgba(180,90,255,.35)}
+.rg-card.fuse .rg-ic{background:#4a2470;border-color:#c77dff} .rg-card.fuse .rg-lv{color:#f0c8ff}
+.rg-card.hid{border-color:#ff7ad8;background:linear-gradient(135deg,#3a1a40,#1a2a4a)} .rg-card.hid .rg-ic{border-color:#ff7ad8}
+.rg-card.lb{border-color:#ff8a3a} .rg-card.lb .rg-lv{color:#ffb07a}
+.rg-card.bannable{border-color:#ff5a6e;animation:rgShake .5s ease-in-out infinite alternate} .rg-card.dim{opacity:.4}
+@keyframes rgShake{from{transform:rotate(-.6deg)}to{transform:rotate(.6deg)}}
+.rg-mix{display:flex;align-items:center;gap:2px;margin-top:3px} .rg-mix em{font-style:normal;font-weight:900;color:#b9c0e6;font-size:12px} .rg-mix em.rg-st{color:#ffcf4d;margin-left:4px}
+.rg-tools{display:flex;justify-content:center;gap:6px;margin-top:10px;flex-wrap:wrap}
+.rg-tool{display:inline-flex;align-items:center;gap:4px;padding:7px 11px;border-radius:12px;border:1px solid #39406a;background:#1a1f3a;color:#dfe3ff;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
+.rg-tool b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#2f3866;font-size:11.5px} .rg-tool:disabled{opacity:.4;cursor:default} .rg-tool.on{border-color:#ff5a6e;background:#4a1a28}
+.rg-build{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding:8px;border-radius:14px;background:rgba(10,12,28,.55);border:1px solid #2c3360}
+.rg-build > div{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px} .rg-build i{font-style:normal;font-size:11px;color:#8f98c8;margin-left:4px;font-weight:700} .rg-build small{color:#8f98c8;font-size:12px}
+.rg-b{position:relative;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#232a4d;border:1px solid #39406a}
+.rg-b b{position:absolute;right:-3px;bottom:-4px;font-size:10px;color:#ffcf4d;text-shadow:0 1px 2px #000} .rg-b.evo{border-color:#ffcf4d} .rg-b.fuse{border-color:#c77dff} .rg-b.hid{border-color:#ff7ad8}
+.rg-end .rg-build{background:var(--panel2);border-color:var(--line)} .rg-end .rg-b{background:var(--panel);border-color:var(--line)}
+/* 보물 상자 룰렛 */
+.rg-chest h3{color:#ffe27a} .rg-chest.big h3{color:#ffcf1a;text-shadow:0 0 18px rgba(255,200,40,.6)}
+.rg-chest-ic img{animation:rhShake .75s ease-in-out}
+.rg-roll{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin:8px 0 6px}
+.rg-roll-s{display:flex;flex-direction:column;align-items:center;gap:3px;width:74px}
+.rg-roll-ic{display:grid;place-items:center;width:64px;height:64px;border-radius:17px;background:#232a4d;border:2px solid #39406a;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.rg-roll-s small{font-size:11px;font-weight:800;color:#dfe3ff;line-height:1.2;min-height:2.4em}
+.rg-roll-s.on .rg-roll-ic{animation:rgPop .35s ease-out;border-color:#7fe3a8;background:#1f3a3a} .rg-roll-s.evo .rg-roll-ic{border-color:#ffcf4d;background:#4a3a12} .rg-roll-s.fuse .rg-roll-ic{border-color:#c77dff;background:#3e1f63}
+@keyframes rgPop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+.rg-box > p.rg-jack{margin:2px 0 8px;font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-size:26px;color:#ffcf1a;opacity:0;transition:opacity .2s} .rg-chest.jack .rg-jack{opacity:1;animation:rgPop .5s ease-out}
+.rg-chest.jack.n5 .rg-roll-ic{box-shadow:0 0 16px rgba(255,200,40,.55)}
+.rg-chest-ok{min-width:140px;font-weight:900}
+/* 결과 */
+.rg-result{width:min(460px,100%)}
+.rg-diff{display:inline-block;padding:1px 8px;border-radius:8px;background:var(--dc);color:#fff;font-weight:900;font-size:12px;vertical-align:1px}
+.rg-first{color:#f2b51e}
+.rg-row.four{grid-template-columns:repeat(4,1fr)}
+.rg-dmg{margin:6px 0 8px;text-align:left} .rg-dmg > small,.rg-dex > small{display:block;color:var(--muted);font-size:12px;font-weight:800;margin:0 2px 4px}
+.rg-dmg ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.rg-dmg li{display:grid;grid-template-columns:24px 82px minmax(0,1fr) auto 34px;gap:6px;align-items:center;font-size:12.5px}
+.rg-dmg li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700} .rg-dmg li > i{height:8px;border-radius:4px;background:var(--panel2);overflow:hidden} .rg-dmg li > i > i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3d9bff,#ff7ad8)}
+.rg-dmg li b{font-variant-numeric:tabular-nums;font-size:12px} .rg-dmg li em{font-style:normal;color:var(--muted);font-size:11.5px;text-align:right}
+.rg-dex{margin:4px 0 8px;text-align:left} .rg-dex > div{display:flex;flex-wrap:wrap;gap:4px} .rg-dex.un > div span{display:inline-flex;align-items:center;gap:3px;padding:2px 8px 2px 3px;border-radius:99px;background:var(--panel2);font-size:12px}
+.rg-hid{margin:2px 0 8px;font-weight:900;color:#ff5a9a;display:flex;align-items:center;justify-content:center;gap:5px}
+.rpg-wrap.short .rg-pick,.rpg-wrap.wide .rg-pick{width:min(780px,100%)}
+.rpg-wrap.short .rg-pick .rg-cards,.rpg-wrap.wide .rg-pick .rg-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rpg-wrap.short .rg-pick .rg-card,.rpg-wrap.wide .rg-pick .rg-card{grid-template-columns:1fr;justify-items:center;align-content:start;text-align:center;padding:9px 9px 10px;gap:5px}
+.rpg-wrap.short .rg-pick .rg-lv,.rpg-wrap.wide .rg-pick .rg-lv{float:none;display:block} .rpg-wrap.short .rg-pick .rg-mix,.rpg-wrap.wide .rg-pick .rg-mix{justify-content:center}
+.rpg-wrap.short .rg-build,.rpg-wrap.wide .rg-build{flex-direction:row;justify-content:center;gap:10px}
+.rpg-wrap.short .rg-pick h3,.rpg-wrap.short .rg-chest h3{font-size:22px} .rpg-wrap.short .rg-chest-ic img{width:60px;height:60px}
+.rpg-wrap.short .rg-result{width:min(720px,100%)}
+@media (max-width:380px){.rg-dmg li{grid-template-columns:22px 64px minmax(0,1fr) auto 30px;gap:4px}.rh-df{font-size:14px;padding:7px 1px}.rh-ch{padding:4px 8px}.rh-cbs{grid-template-columns:1fr}}
 
 /* ═════════ 🛸 네온 호라이즌 (#scr-neon) — 3D 캔버스 위에 홈 · 계기판 · 터치 버튼 ═════════ */
 .nh-wrap{background:#050714;border-color:#1c2450}

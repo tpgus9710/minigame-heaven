@@ -1,22 +1,28 @@
 /* =====================================================================
- *  🏠 키우기 게임 홈 화면 (v15.0) — 생존 특공대 · 궁수 던전이 같이 써요
- *  아래 탭: ⚔️ 전투(스테이지 고르고 출격) · 🛡 장비(6칸 · 가방 · 강화 · 합성 · 판매) · 🎁 상점(상자) · ⭐ 재능
+ *  🏠 키우기 게임 홈 화면 (v16.0) — 생존 특공대 · 궁수 던전이 같이 써요
+ *  아래 탭: ⚔️ 전투(스테이지 · 난이도 고르고 출격) · 🛡 장비(6칸 · 가방 · 강화 · 합성 · 판매) · 🎁 상점(상자) · ⭐ 재능 · 📖 도감(생존 특공대)
  *  저장은 Meta(js/meta.js) — 로그인했으면 계정, 아니면 이 기기
- *  게임 파일이 RpgHome.create({ g, root, stages, stageArt, onStart, heroArt }) 로 만들어요
+ *  게임 파일이 RpgHome.create({ game, root, stages, stageArt, onStart, heroArt, diff, dex }) 로 만들어요
+ *  · diff: 난이도 고르기 (하 · 중 · 상 · 지옥) · 스테이지가 10개씩 챕터로 나뉘어요 · dex: 도감 · 조합표 탭
  * ===================================================================== */
 const RpgHome = (() => {
   const fmt = n => Math.round(n || 0).toLocaleString('ko-KR');
   const R = () => MetaCore.RAR;
   const LEFT = ['weapon', 'neck', 'glove'], RIGHT = ['armor', 'belt', 'shoe'];
-  const TABS = [['battle', '전투', 'atk'], ['gear', '장비', 'shield'], ['shop', '상점', 'chestG'], ['tal', '재능', 'starOn']];
+  const TABS = [['battle', '전투', 'cur', 'atk'], ['gear', '장비', 'cur', 'shield'], ['shop', '상점', 'cur', 'chestG'], ['tal', '재능', 'cur', 'starOn']];
+  const DEX_TAB = ['dex', '도감', 'extra', 'sv_dex'];
+  const CH_N = ['', '좀비 도시', '밤의 세계', '멸망의 땅'];
   const hms = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* 무시 */ } } };
   let cur = null;                                       // 지금 보이는 홈
 
   class Home {
     constructor(o) {
       Object.assign(this, o);
-      this.tab = 'battle'; this.stage = 1; this.busy = false; this.s = null; this.timer = null;
-      this.root.innerHTML = `<div class="rh-body" data-rh-body></div><nav class="rh-nav">${TABS.map(([k, n, ic]) => `<button class="rh-tab" data-act="rhTab" data-tab="${k}">${RpgArt.img('cur', ic, 26)}<span>${n}</span></button>`).join('')}</nav><div class="rh-pop hidden" data-rh-pop></div>`;
+      this.tab = 'battle'; this.stage = 1; this.busy = false; this.s = null; this.timer = null; this.dexView = 'list';
+      this.d = clamp(+(ls.get('rh_diff_' + this.game) || 2) || 2, 1, 4);
+      this.tabs = this.dex ? TABS.concat([DEX_TAB]) : TABS;
+      this.root.innerHTML = `<div class="rh-body" data-rh-body></div><nav class="rh-nav" style="grid-template-columns:repeat(${this.tabs.length},1fr)">${this.tabs.map(([k, n, kind, ic]) => `<button class="rh-tab" data-act="rhTab" data-tab="${k}">${RpgArt.img(kind, ic, 26)}<span>${n}</span></button>`).join('')}</nav><div class="rh-pop hidden" data-rh-pop></div>`;
       this.body = this.root.querySelector('[data-rh-body]'); this.pop = this.root.querySelector('[data-rh-pop]');
       if (typeof ResizeObserver !== 'undefined') {           // 화면 크기가 바뀌면 스테이지 그림도 다시 맞춰요
         let last = '';
@@ -24,6 +30,7 @@ const RpgHome = (() => {
       }
     }
     get g() { return this.game; }
+    get nst() { return MetaCore.NST(this.g); }
     /** 홈 열기 (판이 끝나고 돌아올 때도) */
     async open(tab) {
       cur = this;
@@ -32,12 +39,16 @@ const RpgHome = (() => {
       this.body.innerHTML = '<div class="rh-load">불러오는 중…</div>';
       try { this.s = await Meta.get(this.g, true); }
       catch (r) { this.body.innerHTML = `<div class="rh-load">${esc(Meta.why(r))}<br><button class="btn sm" data-act="rhRetry">다시 불러오기</button></div>`; return; }
-      this.stage = Math.min(MetaCore.STAGES, this.s.clear + 1);
+      this.stage = Math.min(this.nst, this.s.clear + 1);
+      this.fixDiff();
       this.render();
       clearInterval(this.timer);
       this.timer = setInterval(() => { if (cur === this && this.tab === 'shop' && !this.root.classList.contains('hidden')) this.paintFree(); }, 1000);
     }
     close() { clearInterval(this.timer); this.timer = null; this.root.classList.add('hidden'); this.hidePop(); if (cur === this) cur = null; }
+    /** 지옥은 그 스테이지를 「상」으로 깨야 골라져요 */
+    canDiff(d, st = this.stage) { return d < 4 || ((this.s.best || [])[st - 1] || 0) >= 3; }
+    fixDiff() { if (this.diff && !this.canDiff(this.d)) this.d = 3; }
     head() {
       if (typeof setStat !== 'function') return;
       setStat(this.g, 'a', fmt(this.s.gold)); setStat(this.g, 'b', fmt(this.s.gem));
@@ -49,7 +60,7 @@ const RpgHome = (() => {
       if (!this.s) return;
       this.head();
       this.root.querySelectorAll('.rh-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === this.tab));
-      const f = { battle: this.tBattle, gear: this.tGear, shop: this.tShop, tal: this.tTal }[this.tab] || this.tBattle;
+      const f = { battle: this.tBattle, gear: this.tGear, shop: this.tShop, tal: this.tTal, dex: this.tDex }[this.tab] || this.tBattle;
       this.body.innerHTML = f.call(this);
       this.body.scrollTop = 0;
       if (this.tab === 'battle') this.paintStage();
@@ -57,19 +68,14 @@ const RpgHome = (() => {
     }
     /* ── ⚔️ 전투 ── */
     tBattle() {
+      if (this.diff) return this.tBattleD();
       const s = this.s, i = this.stage - 1, st = this.stages[i], locked = this.stage > s.clear + 1;
       const pw = MetaCore.power(this.g, s), rec = st.rec || 0;
       const done = s.clear >= this.stage, p = Math.round((s.prog[i] || 0) * 100);
       const firstGem = 20 + 10 * this.stage, firstR = R()[MetaCore.FIRST_R[i]];
-      const dots = Array.from({ length: MetaCore.STAGES }, (_, j) => `<i class="${j < s.clear ? 'c' : j === s.clear ? 'n' : ''}${j === i ? ' on' : ''}"></i>`).join('');
+      const dots = Array.from({ length: this.nst }, (_, j) => `<i class="${j < s.clear ? 'c' : j === s.clear ? 'n' : ''}${j === i ? ' on' : ''}"></i>`).join('');
       return `<div class="rh-battle">
-        <div class="rh-stage ${locked ? 'lock' : ''}" style="--c1:${st.c1};--c2:${st.c2}">
-          <canvas class="rh-art" data-rh-art width="600" height="300"></canvas>
-          <button class="rh-arrow l" data-act="rhStage" data-d="-1" ${this.stage <= 1 ? 'disabled' : ''} aria-label="앞 스테이지">‹</button>
-          <button class="rh-arrow r" data-act="rhStage" data-d="1" ${this.stage >= Math.min(MetaCore.STAGES, s.clear + 2) ? 'disabled' : ''} aria-label="다음 스테이지">›</button>
-          <div class="rh-st-t"><small>스테이지 ${this.stage}</small><b>${esc(st.n)}</b><span>보스 · ${esc(st.boss)}</span></div>
-          ${locked ? `<div class="rh-st-lock">${RpgArt.img('cur', 'lock', 34)}<span>스테이지 ${this.stage - 1}을 깨면 열려요</span></div>` : ''}
-        </div>
+        ${this.stageCard(st, locked)}
         <div class="rh-b2"><div class="rh-dots">${dots}</div>
         <div class="rh-info">
           <div><small>내 전투력</small><b class="${pw >= rec ? 'ok' : 'low'}">${fmt(pw)}</b></div>
@@ -81,18 +87,59 @@ const RpgHome = (() => {
         ${pw < rec * 0.75 && !locked ? '<p class="rh-tip">전투력이 많이 모자라요. 장비를 강화하거나 재능을 올리면 쉬워져요.</p>' : ''}</div>
       </div>`;
     }
+    stageCard(st, locked) {
+      const max = Math.min(this.nst, this.s.clear + 2);
+      return `<div class="rh-stage ${locked ? 'lock' : ''}" style="--c1:${st.c1};--c2:${st.c2}">
+          <canvas class="rh-art" data-rh-art width="600" height="300"></canvas>
+          <button class="rh-arrow l" data-act="rhStage" data-d="-1" ${this.stage <= 1 ? 'disabled' : ''} aria-label="앞 스테이지">‹</button>
+          <button class="rh-arrow r" data-act="rhStage" data-d="1" ${this.stage >= max ? 'disabled' : ''} aria-label="다음 스테이지">›</button>
+          <div class="rh-st-t"><small>스테이지 ${this.stage}</small><b>${esc(st.n)}</b><span>보스 · ${esc(st.boss)}</span></div>
+          ${locked ? `<div class="rh-st-lock">${RpgArt.img('cur', 'lock', 34)}<span>스테이지 ${this.stage - 1}을 깨면 열려요</span></div>` : ''}
+        </div>`;
+    }
+    /** 난이도 · 챕터가 있는 전투 탭 (생존 특공대) */
+    tBattleD() {
+      const s = this.s, i = this.stage - 1, st = this.stages[i], locked = this.stage > s.clear + 1, ch = MetaCore.chapterOf(this.stage);
+      const d = this.d, D = MetaCore.DIFF[d], pw = MetaCore.power(this.g, s), rec = MetaCore.recPower(this.g, this.stage, d);
+      const best = (s.best || [])[i] || 0, p = Math.round((s.prog[i] || 0) * 100), bit = 1 << (d - 1), first = !((s.fd || [])[i] & bit);
+      const chips = [1, 2, 3].map(c => { const lk = s.clear < (c - 1) * 10; return `<button class="rh-ch ${c === ch ? 'on' : ''}" data-act="rhChap" data-c="${c}" ${lk ? 'disabled' : ''}><b>${lk ? RpgArt.img('cur', 'lock', 13) : ''}챕터 ${c}</b><small>${CH_N[c]}</small></button>`; }).join('');
+      const c0 = (ch - 1) * 10;
+      const dots = Array.from({ length: 10 }, (_, j) => { const k = c0 + j, b = (s.best || [])[k] || 0; return `<i class="${k < s.clear ? 'c' : k === s.clear ? 'n' : ''}${k === i ? ' on' : ''}${b >= 4 ? ' h' : b >= 3 ? ' u' : ''}" data-act="rhDot" data-s="${k + 1}"></i>`; }).join('');
+      const diffs = [1, 2, 3, 4].map(k => { const Dk = MetaCore.DIFF[k], ok = this.canDiff(k), done = best >= k; return `<button class="rh-df ${k === d ? 'on' : ''} ${ok ? '' : 'lock'}" style="--dc:${Dk.c}" data-act="rhDiff" data-d="${k}" ${ok ? '' : 'aria-disabled="true"'}>${ok ? '' : RpgArt.img('cur', 'lock', 13)}<b>${Dk.n}</b>${done ? '<i class="ok">✓</i>' : ''}</button>`; }).join('');
+      const gold = MetaCore.clearGold(this.stage) * D.gold;
+      let rw;
+      if (first) {
+        const gem = Math.round((20 + 6 * this.stage) * D.gem), r = R()[Math.max(0, Math.min(4, MetaCore.FIRST_R_SV[i] + D.rar))];
+        rw = `${D.n} 처음 깨면 ${RpgArt.img('cur', 'gem', 17)} ${gem} · <b style="color:${r.c}">${r.n}</b> ${MetaCore.firstSlotSV(this.stage) ? '무기' : '장비'} · 골드 ${fmt(gold)}+`;
+      } else rw = `다시 깨면 골드 ${fmt(gold)}+ · ${RpgArt.img('cur', 'gem', 17)} ${[0, 3, 5, 8, 12][d]} · 장비 ${Math.round(D.drop * 100)}%`;
+      const state = best ? `${MetaCore.DIFF[best].n} 클리어` : locked ? '잠김' : p ? p + '%' : '도전 전';
+      return `<div class="rh-battle d">
+        <div class="rh-left"><div class="rh-chs">${chips}<span class="rh-conq">정복 <b>${MetaCore.conquer(s)}</b>점</span></div>
+        ${this.stageCard(st, locked)}</div>
+        <div class="rh-b2"><div class="rh-dots">${dots}</div>
+        <div class="rh-dfs">${diffs}</div>
+        <div class="rh-info">
+          <div><small>내 전투력</small><b class="${pw >= rec ? 'ok' : 'low'}">${fmt(pw)}</b></div>
+          <div><small>권장 (${D.n})</small><b>${fmt(rec)}</b></div>
+          <div><small>이 스테이지</small><b class="${best >= 4 ? 'hell' : ''}">${state}</b></div>
+        </div>
+        <p class="rh-first">${rw}</p>
+        <button class="btn good lg rh-go ${d === 4 ? 'hell' : d === 3 ? 'hard' : ''}" data-act="rhGo" ${locked ? 'disabled' : ''}>${d === 4 ? '지옥 출격' : '출격'}</button>
+        ${pw < rec * 0.75 && !locked ? `<p class="rh-tip">전투력이 많이 모자라요.${d > 1 ? ' 난이도를 낮추거나' : ''} 장비를 강화하고 재능을 올리면 쉬워져요.</p>` : d === 4 ? '<p class="rh-tip hell">적 체력 ×2.8 · 공격 ×2 · 보상 ×3.5 — 고수만 도전!</p>' : ''}</div>
+      </div>`;
+    }
     paintStage() {
       const cv = this.body.querySelector('[data-rh-art]'); if (!cv) return;
       const card = cv.parentElement, box = this.body.querySelector('.rh-battle');
       if (card && box) {
-        const bh = this.body.clientHeight - 26, bw = this.body.clientWidth - 24;
+        const bh = this.body.clientHeight - 26, bw = this.body.clientWidth - 24, chs = box.querySelector('.rh-chs');
         box.classList.toggle('side', bw >= 560 && bh < 400);            // 가로로 넓고 낮은 화면: 그림 왼쪽 · 출격 오른쪽
         card.style.height = ''; card.style.aspectRatio = '';
-        if (box.classList.contains('side')) { card.style.aspectRatio = 'auto'; card.style.height = Math.max(150, bh) + 'px'; }
+        if (box.classList.contains('side')) { card.style.aspectRatio = 'auto'; card.style.height = Math.max(120, bh - (chs ? chs.offsetHeight + 9 : 0)) + 'px'; }
         else {                                                          // 남는 높이만큼 그림을 크게 · 모자라면 작게 (출격 버튼이 늘 보이게)
           const w = card.clientWidth, ch = card.clientHeight, spare = bh - box.offsetHeight;
           if (spare > 8) { card.style.aspectRatio = 'auto'; card.style.height = Math.round(Math.min(w * 0.95, w / 2 + spare)) + 'px'; }
-          else if (spare < 0) { card.style.aspectRatio = 'auto'; card.style.height = Math.round(Math.max(Math.min(130, w / 2), ch + spare)) + 'px'; }
+          else if (spare < 0) { card.style.aspectRatio = 'auto'; card.style.height = Math.round(Math.max(Math.min(110, w / 2), ch + spare)) + 'px'; }
         }
       }
       const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -113,21 +160,22 @@ const RpgHome = (() => {
       if (st.spd) perks.push(`이동 +${Math.round(st.spd * 100)}%`);
       if (st.heal) perks.push(`회복 +${Math.round(st.heal * 100)}%`);
       if (st.xp) perks.push(`경험치 +${Math.round(st.xp * 100)}%`);
+      if (st.mainK > 1) perks.push(`주무기 +${Math.round((st.mainK - 1) * 100)}%`);
+      if (st.dex) perks.push(`도감 +${Math.round(st.dex * 100)}%`);
       const bag = this.bag();
       const canMerge = this.mergeable();
       return `<div class="rh-gear"><div class="rh-g1">
         <div class="rh-doll">
           <div class="rh-col">${LEFT.map(slot).join('')}</div>
-          <div class="rh-hero"><img src="${RpgArt.url('hero', this.heroArt, 150, this.weaponArt(st.wpn.id))}" alt="" draggable="false"><div class="rh-pw">${RpgArt.img('cur', 'power', 18)}<b>${fmt(MetaCore.power(this.g, s))}</b></div></div>
+          <div class="rh-hero"><img src="${RpgArt.url('hero', this.heroArt, 150, st.wpn.id)}" alt="" draggable="false"><div class="rh-pw">${RpgArt.img('cur', 'power', 18)}<b>${fmt(MetaCore.power(this.g, s))}</b></div></div>
           <div class="rh-col">${RIGHT.map(slot).join('')}</div>
         </div>
         <div class="rh-stats"><span>${RpgArt.img('cur', 'atk', 18)}공격력 <b>${fmt(st.atk)}</b></span><span>${RpgArt.img('cur', 'hp', 18)}체력 <b>${fmt(st.hp)}</b></span>${perks.length ? `<small>${perks.join(' · ')}</small>` : ''}</div></div>
         <div class="rh-g2"><div class="rh-bag-h"><b>가방 <small>${s.items.length} / ${MetaCore.INV_MAX}</small></b><button class="btn sm ghost" data-act="rhMergeAll" ${canMerge ? '' : 'disabled'}>자동 합성${canMerge ? ` <i class="rh-badge">${canMerge}</i>` : ''}</button></div>
         <div class="rh-bag">${bag.length ? bag.map(it => this.card(it)).join('') : '<p class="muted small rh-empty">끼지 않은 장비가 여기에 모여요. 스테이지를 깨거나 상점에서 상자를 열어 보세요.</p>'}</div>
-        <p class="rh-help">같은 칸 · 같은 등급 장비 <b>3개</b>를 합성하면 한 등급 위로! 등급이 오르면 최대 레벨도 올라가요.</p>
+        <p class="rh-help">같은 칸 · 같은 등급 장비 <b>3개</b>를 합성하면 한 등급 위로! 전설 3개면 <b style="color:${R()[5].c}">신화</b>. 강화는 ${Math.round(MetaCore.GREAT * 100)}% 확률로 <b>대성공(+2레벨)</b>.</p>
       </div></div>`;
     }
-    weaponArt(id) { return this.g === 'surv' ? id : id; }
     bag() {
       const s = this.s, cat = MetaCore.ITEMS[this.g], eq = new Set(Object.values(s.eq)), so = MetaCore.SLOTS;
       return s.items.filter(x => !eq.has(x.u)).sort((a, b) => b.r - a.r || so.indexOf(cat[a.id].slot) - so.indexOf(cat[b.id].slot) || b.lv - a.lv || a.u - b.u);
@@ -148,7 +196,7 @@ const RpgHome = (() => {
       return n;
     }
     /** 장비 보기 창 */
-    sheet(u) {
+    sheet(u, flash) {
       const s = this.s, it = s.items.find(x => x.u === u); if (!it) return;
       const d = MetaCore.ITEMS[this.g][it.id], rr = R()[it.r], st = MetaCore.itemStats(this.g, it);
       const on = s.eq[d.slot] === it.u, max = it.lv >= rr.max, cost = max ? 0 : MetaCore.upCost(it.lv);
@@ -163,7 +211,7 @@ const RpgHome = (() => {
       if (d.slot === 'weapon') lines.push(`<li class="pk">${esc(this.weaponPerk(it))}</li>`);
       this.showPop(`<div class="rh-sheet r${it.r}"><div class="rh-sh-a">
         <div class="rh-sh-top"><div class="rh-sh-ic r${it.r}">${RpgArt.img('item', it.id, 64)}</div>
-          <div><small style="color:${rr.c}">${rr.n} · ${MetaCore.SLOT_N[d.slot]}</small><b>${esc(d.n)}</b><span>Lv ${it.lv} / ${rr.max}</span></div>
+          <div><small style="color:${rr.c}">${rr.n} · ${MetaCore.SLOT_N[d.slot]}</small><b>${esc(d.n)}</b><span class="${flash ? 'rh-lvup ' + flash : ''}">Lv ${it.lv} / ${rr.max}</span></div>
           <button class="rh-x" data-act="rhClose" aria-label="닫기">✕</button></div>
         ${d.d ? `<p class="rh-sh-d">${esc(d.d)}</p>` : ''}</div><div class="rh-sh-b">
         <ul class="rh-sh-st">${lines.join('')}</ul>
@@ -179,8 +227,11 @@ const RpgHome = (() => {
       </div>`);
     }
     weaponPerk(it) {
-      if (this.g === 'surv') { const l = [1, 1, 2, 3, 4][it.r]; return l > 1 ? `판을 시작할 때 이 무기가 Lv ${l}` : '희귀 등급부터 판을 시작할 때 무기 레벨이 높아요'; }
-      const n = [0, 0, 1, 1, 2][it.r]; return n ? `판을 시작할 때 어빌리티 ${n}개` : '희귀 등급부터 어빌리티를 하나 들고 시작해요';
+      if (this.g === 'surv') {
+        const lv = MetaCore.MAIN_LV[it.r], k = MetaCore.MAIN_K[it.r];
+        return it.r ? `주무기 피해 +${Math.round((k - 1) * 100)}%${lv > 1 ? ` · 판을 시작할 때 Lv ${lv}` : ''}` : '고급 등급부터 주무기가 더 세져요 (희귀부터 시작 레벨도 ↑)';
+      }
+      const n = [0, 0, 1, 1, 2, 3][it.r]; return n ? `판을 시작할 때 어빌리티 ${n}개` : '희귀 등급부터 어빌리티를 하나 들고 시작해요';
     }
     /* ── 🎁 상점 ── */
     tShop() {
@@ -192,7 +243,7 @@ const RpgHome = (() => {
           <button class="btn sm ${k === 'gem' ? 'info' : 'good'}" data-act="rhChest" data-k="${k}" ${can ? '' : 'disabled'} ${k === 'free' ? 'data-rh-free' : ''}>${k === 'free' ? '열기' : `${RpgArt.img('cur', c.cur, 16)}${fmt(c.cost)}`}</button></div>`;
       };
       return `<div class="rh-shop">${card('free', 'chestF')}${card('gold', 'chest')}${card('gem', 'chestG')}
-        <p class="rh-help">${RpgArt.img('cur', 'gem', 16)} 보석은 스테이지를 처음 깨면 많이 받아요 (다시 깨도 조금씩). 판 도중 쓰러졌을 때 한 번 되살아나는 데도 써요.</p></div>`;
+        <p class="rh-help">${RpgArt.img('cur', 'gem', 16)} 보석은 스테이지를 처음 깨면 많이 받아요${this.dex ? ' (난이도마다 따로 · 도감에 새로 등록해도)' : ' (다시 깨도 조금씩)'}. 판 도중 쓰러졌을 때 한 번 되살아나는 데도 써요.</p></div>`;
     }
     paintFree() {
       const b = this.body.querySelector('[data-rh-free]'); if (!b || !this.s) return;
@@ -203,12 +254,73 @@ const RpgHome = (() => {
     /* ── ⭐ 재능 ── */
     tTal() {
       const s = this.s;
-      const ic = { atk: 'atk', hp: 'hp', heal: 'heal', gold: 'gold', xp: 'xp' };
-      return `<div class="rh-tal">${MetaCore.TAL.map(t => {
-        const lv = s.tal[t.k] || 0, max = lv >= t.max, c = max ? 0 : MetaCore.talCost(t.k, lv);
-        return `<div class="rh-tal-c">${RpgArt.img('cur', ic[t.k], 40)}<div><b>${t.n} <small>Lv ${lv} / ${t.max}</small></b><small>${t.d} · 지금 +${Math.round(lv * t.per * 100)}%</small><i class="rh-bar"><i style="width:${(lv / t.max) * 100}%"></i></i></div>
+      const ic = { atk: ['cur', 'atk'], hp: ['cur', 'hp'], heal: ['cur', 'heal'], gold: ['cur', 'gold'], xp: ['cur', 'xp'], reroll: ['extra', 'sv_reroll'], skip: ['extra', 'sv_skip'], banish: ['extra', 'sv_banish'], magnet: ['extra', 'sv_magnet'], luck: ['extra', 'sv_luck'] };
+      const now = (t, lv) => (t.cnt ? `지금 판마다 ${(t.k === 'banish' ? 0 : 1) + lv}번` : `지금 +${Math.round(lv * t.per * 100)}%`);
+      return `<div class="rh-tal">${MetaCore.talOf(this.g).map(t => {
+        const lv = s.tal[t.k] || 0, max = lv >= t.max, c = max ? 0 : MetaCore.talCost(t.k, lv), [kind, id] = ic[t.k] || ['cur', 'starOn'];
+        return `<div class="rh-tal-c">${RpgArt.img(kind, id, 40)}<div><b>${t.n} <small>Lv ${lv} / ${t.max}</small></b><small>${t.d} · ${now(t, lv)}</small><i class="rh-bar"><i style="width:${(lv / t.max) * 100}%"></i></i></div>
           <button class="btn sm good" data-act="rhTal" data-k="${t.k}" ${max || s.gold < c ? 'disabled' : ''}>${max ? '최고' : `${RpgArt.img('cur', 'gold', 16)}${fmt(c)}`}</button></div>`;
       }).join('')}<p class="rh-help">재능은 장비와 상관없이 늘 붙어 있어요. 골드는 판에서 줍거나 스테이지를 깨면 받아요.</p></div>`;
+    }
+    /* ── 📖 도감 · 조합표 (생존 특공대) ── */
+    tDex() {
+      const s = this.s, C = SurvCore, M = MetaCore, have = new Set(s.dex || []), n = have.size, N = M.DEX_KEYS.length;
+      const bonus = Math.round(M.dexBonus(s) * 100), nextAt = Math.min(60, (Math.floor(n / 10) + 1) * 10);
+      const head = `<div class="rh-dex-h"><div><b>도감 <span>${n}</span> / ${N}</b><small>10칸마다 공격력 · 체력 +2% (지금 +${bonus}%${bonus < 12 ? ` · ${nextAt}칸이면 +${Math.min(12, bonus + 2)}%` : ' · 최대'})</small><i class="rh-bar"><i style="width:${(n / N) * 100}%"></i></i></div>
+        <div class="rh-seg"><button class="${this.dexView === 'list' ? 'on' : ''}" data-act="rhDexView" data-v="list">도감</button><button class="${this.dexView === 'combo' ? 'on' : ''}" data-act="rhDexView" data-v="combo">조합표</button></div></div>`;
+      return `<div class="rh-dex">${head}${this.dexView === 'combo' ? this.dexCombo(have) : this.dexList(have)}</div>`;
+    }
+    dexCell(key, have) {
+      const [t, id] = key.split(':'), got = have.has(key), C = SurvCore;
+      const name = got ? (t === 'e' ? C.W[id].evo : t === 'h' ? C.HID[+id].n : C.nameOf(id)) : '???';
+      const lockSt = t === 'w' ? MetaCore.UNLOCK_W[id] : t === 'p' ? MetaCore.UNLOCK_P[id] : 0, locked = !got && lockSt && this.s.clear < lockSt;
+      return `<button class="rh-dx ${got ? 'got' : ''} ${t}" data-act="rhDex" data-k="${key}">${RpgArt.img('extra', got ? SurvArt.iconOf(key) : 'sv_q', 40)}<b>${esc(name)}</b>${locked ? `<small>${RpgArt.img('cur', 'lock', 11)}S${lockSt}</small>` : ''}</button>`;
+    }
+    dexList(have) {
+      const M = MetaCore, sec = (title, keys, note) => { const g = keys.filter(k => have.has(k)).length; return `<section><h4>${title} <small>${g} / ${keys.length}</small>${note ? `<em>${note}</em>` : ''}</h4><div class="rh-dxg">${keys.map(k => this.dexCell(k, have)).join('')}</div></section>`; };
+      return sec('무기', M.SV_W.map(i => 'w:' + i), '발견 +3 보석') + sec('보조 장비', M.SV_P.map(i => 'p:' + i), '+2') + sec('진화', M.SV_E.map(i => 'e:' + i), '+10') + sec('합체', M.SV_F.map(i => 'f:' + i), '+20') + sec('히든', M.SV_H.map(i => 'h:' + i), '+50');
+    }
+    dexCombo(have) {
+      const C = SurvCore, I = (key, got) => `<span class="rh-cb-i ${got ? 'got' : ''}">${RpgArt.img('extra', got ? SurvArt.iconOf(key) : 'sv_q', 34)}</span>`;
+      const evo = MetaCore.SV_E.map(id => {
+        const w = C.W[id], ek = 'e:' + id, gw = have.has('w:' + id), gp = have.has('p:' + w.pair), ge = have.has(ek);
+        return `<button class="rh-cb" data-act="rhDex" data-k="${ek}">${I('w:' + id, gw)}<em>+</em>${I('p:' + w.pair, gp)}<em class="to">→</em>${I(ek, ge)}<b>${ge ? esc(w.evo) : '???'}</b></button>`;
+      }).join('');
+      const fuse = C.FUSE.map(f => {
+        const fk = 'f:' + f.id, ga = have.has('w:' + f.a), gb = have.has('w:' + f.b), gf = have.has(fk);
+        return `<button class="rh-cb f" data-act="rhDex" data-k="${fk}">${I('w:' + f.a, ga)}<em>+</em>${I('w:' + f.b, gb)}<em class="to">→</em>${I(fk, gf)}<b>${gf ? esc(f.n) : '???'}</b></button>`;
+      }).join('');
+      return `<section><h4>진화 <small>무기 Lv5 + 짝 보조 장비</small></h4><div class="rh-cbs">${evo}</div></section>
+        <section><h4>합체 <small>두 무기 모두 Lv5 · 칸이 하나 비어요</small></h4><div class="rh-cbs">${fuse}</div><p class="rh-help">진화한 무기로 합체하면 ★ 하나마다 피해 +12% · 흰 새 · 검은 새는 진화 대신 합체만 돼요</p></section>`;
+    }
+    /** 도감 칸 자세히 */
+    dexSheet(key) {
+      const C = SurvCore, M = MetaCore, have = new Set(this.s.dex || []), got = have.has(key), [t, id] = key.split(':'), I = (k, g2 = have.has(k)) => RpgArt.img('extra', g2 ? SurvArt.iconOf(k) : 'sv_q', 26);
+      const nm = k => { const [a, b] = k.split(':'); return have.has(k) ? (a === 'e' ? C.W[b].evo : a === 'h' ? C.HID[+b].n : C.nameOf(b)) : '???'; };
+      let title = nm(key), kind = '', desc = '', rows = [];
+      if (t === 'w') {
+        const w = C.W[id]; kind = w.main ? '주무기 (장착한 무기로 시작)' : '스킬 무기'; desc = got ? w.info : '아직 못 만나 본 무기예요.';
+        if (got) rows.push(...w.d.map((x, i) => `<li><b>Lv ${i + 1}</b>${esc(x)}</li>`));
+        if (w.pair) rows.push(`<li class="cb">${I('w:' + id)}<em>Lv5 +</em>${I('p:' + w.pair)}<em>→</em>${I('e:' + id)}<span>${esc(nm('e:' + id))}</span></li>`);
+        const f = C.fuseOf(id); if (f) { const o = f.a === id ? f.b : f.a; rows.push(`<li class="cb">${I('w:' + id)}<em>+</em>${I('w:' + o)}<em>→</em>${I('f:' + f.id)}<span>${esc(nm('f:' + f.id))}</span></li>`); }
+        const u = M.UNLOCK_W[id]; if (u && this.s.clear < u) rows.push(`<li class="lk">${RpgArt.img('cur', 'lock', 14)} 스테이지 ${u}을 깨면 판에 나오기 시작해요</li>`);
+      } else if (t === 'p') {
+        const p = C.P[id]; kind = '보조 장비'; desc = got ? `${p.d} (최대 Lv ${C.pMax(id)})` : '아직 못 만나 본 보조 장비예요.';
+        for (const wid of C.PAIR_OF[id] || []) rows.push(`<li class="cb">${I('w:' + wid)}<em>Lv5 +</em>${I('p:' + id)}<em>→</em>${I('e:' + wid)}<span>${esc(nm('e:' + wid))}</span></li>`);
+        const u = M.UNLOCK_P[id]; if (u && this.s.clear < u) rows.push(`<li class="lk">${RpgArt.img('cur', 'lock', 14)} 스테이지 ${u}을 깨면 판에 나오기 시작해요</li>`);
+      } else if (t === 'e') {
+        const w = C.W[id]; kind = '진화 무기'; desc = got ? w.ed : '무기를 Lv5 까지 키우고 짝 보조 장비를 가지고 있으면 레벨업 카드에 나와요.';
+        rows.push(`<li class="cb">${I('w:' + id)}<em>Lv5 +</em>${I('p:' + w.pair)}<em>→</em>${I(key)}<span>${esc(title)}</span></li>`);
+      } else if (t === 'f') {
+        const f = C.FUSE_BY[id]; kind = f.main ? '합체 주무기' : '합체 무기'; desc = got ? f.d : '두 무기를 모두 Lv5 까지 키우면 레벨업 카드에 합체가 나와요.';
+        rows.push(`<li class="cb">${I('w:' + f.a)}<em>+</em>${I('w:' + f.b)}<em>→</em>${I(key)}<span>${esc(title)}</span></li>`);
+      } else {
+        const H = C.HID[+id]; kind = '히든 무기 (7번째 칸)'; desc = got ? `${H.d[0]} · 맵 오른쪽 아래 구석의 제단에서 얻어요 (판마다 다시)` : H.info;
+        if (got) rows.push(...H.d.map((x, i) => `<li><b>Lv ${i + 1}</b>${esc(x)}</li>`));
+      }
+      this.showPop(`<div class="rh-sheet rh-dxs ${got ? 'got' : ''}"><div class="rh-sh-top"><div class="rh-sh-ic dx">${RpgArt.img('extra', got ? SurvArt.iconOf(key) : 'sv_q', 64)}</div>
+        <div><small>${esc(kind)}</small><b>${esc(title)}</b><span>${got ? '발견!' : '아직 몰라요'}</span></div><button class="rh-x" data-act="rhClose" aria-label="닫기">✕</button></div>
+        <p class="rh-sh-d">${esc(desc)}</p>${rows.length ? `<ul class="rh-dx-l">${rows.join('')}</ul>` : ''}</div>`);
     }
     /* ── 창 ── */
     showPop(html) { this.pop.innerHTML = `<div class="rh-pop-in">${html}</div>`; this.pop.classList.remove('hidden'); }
@@ -221,7 +333,7 @@ const RpgHome = (() => {
         if (r.save) this.s = r.save;
         if (!r.ok) { toast(Meta.why(r)); return null; }
         if (okMsg) toast(okMsg);
-        if (typeof RpgAudio !== 'undefined') RpgAudio.ui(op);
+        if (typeof RpgAudio !== 'undefined') (op === 'up' && r.out && r.out.great ? RpgAudio.great() : RpgAudio.ui(op));
         return r;
       } finally { this.busy = false; }
     }
@@ -244,25 +356,40 @@ const RpgHome = (() => {
   Object.assign(ACT, {
     rhRetry: () => C() && C().open(),
     rhTab: el => { const h = C(); if (!h) return; h.tab = el.dataset.tab; h.hidePop(); h.render(); },
-    rhStage: el => { const h = C(); if (!h) return; h.stage = clamp(h.stage + (+el.dataset.d || 0), 1, Math.min(MetaCore.STAGES, h.s.clear + 2)); h.render(); },
-    rhGo: () => { const h = C(); if (h && h.stage <= h.s.clear + 1) h.onStart(h.stage); },
+    rhStage: el => { const h = C(); if (!h) return; h.stage = clamp(h.stage + (+el.dataset.d || 0), 1, Math.min(h.nst, h.s.clear + 2)); h.fixDiff(); h.render(); },
+    rhDot: el => { const h = C(); if (!h) return; const s = +el.dataset.s; if (s > h.s.clear + 2) return; h.stage = clamp(s, 1, Math.min(h.nst, h.s.clear + 2)); h.fixDiff(); h.render(); },
+    rhChap: el => { const h = C(); if (!h) return; const c = +el.dataset.c; if (h.s.clear < (c - 1) * 10) return; h.stage = clamp(Math.min(c * 10, h.s.clear + 1), (c - 1) * 10 + 1, c * 10); h.fixDiff(); h.render(); },
+    rhDiff: el => {
+      const h = C(); if (!h) return; const d = +el.dataset.d;
+      if (!h.canDiff(d)) { toast(`지옥은 이 스테이지를 「상」으로 깨면 열려요`); return; }
+      h.d = d; ls.set('rh_diff_' + h.g, String(d)); if (typeof RpgAudio !== 'undefined') RpgAudio.ui('pick'); h.render();
+    },
+    rhGo: () => { const h = C(); if (h && h.stage <= h.s.clear + 1) h.onStart(h.stage, h.diff ? h.d : undefined); },
     rhItem: el => { const h = C(); if (h) h.sheet(+el.dataset.u); },
     rhSlot: el => { const h = C(); if (!h) return; const sl = el.dataset.slot, cat = MetaCore.ITEMS[h.g]; const has = h.s.items.some(x => cat[x.id].slot === sl); toast(has ? `가방에서 ${MetaCore.SLOT_N[sl]}을(를) 눌러 장착해요.` : `아직 ${MetaCore.SLOT_N[sl]}이(가) 없어요. 상자를 열어 보세요!`); },
     rhClose: () => { const h = C(); if (h) h.hidePop(); },
     rhEquip: async el => { const h = C(); if (!h) return; if (await h.act('equip', { u: +el.dataset.u })) { h.hidePop(); h.tab = 'gear'; h.render(); } },
     rhUnequip: async el => { const h = C(); if (!h) return; if (await h.act('unequip', { slot: el.dataset.slot })) { h.hidePop(); h.render(); } },
-    rhUp: async el => { const h = C(); if (!h) return; const u = +el.dataset.u; if (await h.act('up', { u, n: 1 })) { h.render(); h.sheet(u); } },
-    rhUpMax: async el => { const h = C(); if (!h) return; const u = +el.dataset.u; const r = await h.act('up', { u, n: 50 }); if (r) { toast(`${r.out.n}레벨 올렸어요!`); h.render(); h.sheet(u); } },
+    rhUp: async el => {
+      const h = C(); if (!h) return; const u = +el.dataset.u, r = await h.act('up', { u, n: 1 });
+      if (r) { if (r.out.great) toast('대성공! 한 번에 +2레벨'); h.render(); h.sheet(u, r.out.great ? 'great' : 'up'); }
+    },
+    rhUpMax: async el => {
+      const h = C(); if (!h) return; const u = +el.dataset.u; const r = await h.act('up', { u, n: 60 });
+      if (r) { toast(`${r.out.n}레벨 올렸어요!${r.out.great ? ` (대성공 ${r.out.great}번 ✨)` : ''}`); h.render(); h.sheet(u, r.out.great ? 'great' : 'up'); }
+    },
     rhMerge: async el => {
       const h = C(); if (!h) return; const u = +el.dataset.u, it = h.s.items.find(x => x.u === u); if (!it) return;
       const m = h.mates(it); if (m.length < 2) return toast(Meta.WHY.merge);
       const r = await h.act('merge', { us: [u, m[0].u, m[1].u] });
-      if (r) { const nu = h.s.items.find(x => x.u === u); toast(`${R()[nu.r].n} 등급이 됐어요!`); h.render(); h.sheet(u); }
+      if (r) { const nu = h.s.items.find(x => x.u === u); toast(`${R()[nu.r].n} 등급이 됐어요!`); h.render(); h.sheet(u, 'up'); }
     },
     rhMergeAll: async () => { const h = C(); if (!h) return; const r = await h.act('mergeAll', {}); if (r) { toast(`${r.out.n}번 합성했어요!`); h.render(); } },
     rhSell: async el => { const h = C(); if (!h) return; if (await h.act('sell', { u: +el.dataset.u }, '판매했어요.')) { h.hidePop(); h.render(); } },
     rhChest: el => { const h = C(); if (h) h.chest(el.dataset.k); },
     rhTal: async el => { const h = C(); if (!h) return; if (await h.act('tal', { k: el.dataset.k })) h.render(); },
+    rhDexView: el => { const h = C(); if (!h) return; h.dexView = el.dataset.v; h.render(); },
+    rhDex: el => { const h = C(); if (h) h.dexSheet(el.dataset.k); },
   });
   return { create: o => new Home(o), get cur() { return cur; }, fmt };
 })();

@@ -1,5 +1,6 @@
-// 🧟🏹 키우기 게임 규칙 검사 (v15.0) — 생존 특공대(public/js/shared/surv-core.js) · 궁수 던전(public/js/shared/arch-core.js)
-//  - 같은 씨앗 = 같은 판 · 레벨업 카드 · 진화 · 보스 · 클리어 · 부활 · 멈춰야 쏘기 · 바위 · 방 넘어가기 · 천사/악마 · 부메랑
+// 🧟🏹 키우기 게임 규칙 검사 (v16.0) — 생존 특공대(public/js/shared/surv-core.js) · 궁수 던전(public/js/shared/arch-core.js)
+//  - 같은 씨앗 = 같은 판 · 레벨업 카드 · 진화 · 합체 · 히든 무기 · 무기 6칸 · 난이도 · 보스(울타리 없이) · 상자 · 다시 뽑기 · 클리어 · 부활
+//  - 궁수: 멈춰야 쏘기 · 바위 · 방 넘어가기 · 천사/악마 · 부메랑
 let fails = 0;
 const ok = (c, m, x = '') => { console.log((c ? '  ✅ ' : '  ❌ ') + m, c ? '' : x); if (!c) fails++; };
 const M = require('../public/js/shared/meta-core');
@@ -11,7 +12,6 @@ const strong = g => ({ ...fresh(g), atk: 900, hp: 20000 });
 function survMove(g, k) {
   const h = g.h; let fx = Math.cos(k * 0.02) * 0.4, fy = Math.sin(k * 0.02) * 0.4;
   for (const e of g.en) { const dx = h.x - e.x, dy = h.y - e.y, d = Math.hypot(dx, dy) || 1; if (d < 90) { fx += dx / d; fy += dy / d; } }
-  if (g.arena) { fx += (g.arena.x - h.x) / 200; fy += (g.arena.y - h.y) / 200; }
   return { mx: fx, my: fy };
 }
 
@@ -40,13 +40,63 @@ console.log('▶ 생존 특공대');
   ok(!SC.options(e).some(x => x.id === 'blaster'), '진화한 무기는 더 안 나와요');
   // 보스 · 클리어
   const b = SC.create(5, { stage: 1, stats: strong('surv') });
+  for (let i = 0; i < 600; i++) SC.step(b, {});
+  const n0 = b.en.length;
   b.t = b.dur - 0.005; SC.step(b, {});
-  ok(b.boss && b.phase === 'boss' && b.arena && b.en.length === 1, `시간이 다 되면 보스 (${SC.BOSS_N[b.boss && b.boss.k]}) · 둥근 울타리 · 졸개는 사라져요`);
+  const bd = b.boss && Math.hypot(b.boss.x - b.h.x, b.boss.y - b.h.y);
+  ok(b.boss && b.phase === 'boss' && !b.arena && b.en.length >= n0 && bd > 250, `시간이 다 되면 보스 (${SC.BOSS_N[b.boss && b.boss.k]}) · 울타리 없이 ${Math.round(bd)} 거리에서 · 졸개도 계속`);
   ok(Math.round(b.boss.maxHp) === Math.round(SC.BOSS_HP(1)), '보스 체력 = 스테이지 표');
   k = 0; while (b.phase !== 'won' && b.t < b.dur + 200) { if (b.phase === 'pick') { SC.choose(b, 0); continue; } SC.step(b, survMove(b, k++)); }
   const r = SC.result(b);
   ok(b.phase === 'won' && r.clr && r.t > b.dur, `보스를 쓰러뜨리면 클리어 (${Math.round(b.t - b.dur)}초 만에)`);
   ok(M.sanitize('surv', { s: 1 }, r, r.t + 1).clr, '서버도 클리어로 받아요 (시간이 맞으면)');
+  // ── v16: 무기 6칸 · 합체 · 히든 · 난이도 · 상자 · 카드 도구 ──
+  const T = { ...fresh('surv'), pool: M.svPool(30), reroll: 2, skip: 1, banish: 1 };
+  const f = SC.create(8, { stage: 12, stats: T });
+  ok(SC.MAXW === 6 && SC.MAXP === 6 && Object.keys(SC.W).length === 20 && SC.FUSE.length === 10 && Object.keys(SC.P).length === 12, '무기 20 · 합체 10 · 보조 장비 12 · 6칸 + 6칸');
+  for (const id of ['saw', 'cross', 'knife', 'axe', 'drone']) f.w.push({ id, lv: 5, evo: false, cd: 1, t: 0, on: true, ang: 0, lb: 0, star: 0, hid: false, fused: false });
+  ok(SC.slotsW(f) === 6 && !SC.options(f).some(x => x.t === 'wn'), '무기 6칸이 차면 새 무기는 안 나와요');
+  const of = SC.options(f).filter(x => x.t === 'fuse').map(x => x.id).sort().join();
+  ok(of === 'f_blade,f_rail' || of === 'f_blade', `두 무기 Lv5 → 합체 카드 (${of})`);
+  f.w[0].lv = 5; f.pending = 1; SC.step(f, {});
+  ok(f.phase === 'pick' && f.choices[0].t === 'fuse', '합체 카드는 맨 앞에');
+  const fi = f.choices.findIndex(x => x.id === 'f_blade'); SC.choose(f, fi);
+  ok(f.w.some(w => w.id === 'f_blade' && w.fused) && !f.w.some(w => w.id === 'saw' || w.id === 'cross') && SC.slotsW(f) === 5 && f.got.has('f:f_blade'), '합체: 톱날 + 십자 부메랑 → 칼날 회오리 (칸 하나가 비어요)');
+  ok(!SC.options(f).some(x => x.id === 'saw' || x.id === 'cross'), '합체한 재료는 다시 안 나와요');
+  // 히든 무기: 맵 오른쪽 아래 구석 제단
+  f.phase = 'play'; f.h.x = SC.ALTAR.x; f.h.y = SC.ALTAR.y; SC.step(f, {});
+  const hw = f.w.find(w => w.hid);
+  ok(f.hidGot && hw && hw.id === 'h_dragon' && SC.slotsW(f) === 5 && f.got.has('h:2') && f.ev.some(e => e[0] === 'hidden'), '제단을 밟으면 히든 무기 (2챕터 = 아기 용 · 7번째 칸)');
+  for (let i = 0; i < 60 * 3; i++) { if (f.phase === 'pick') SC.choose(f, 0); else if (f.phase === 'chest') SC.closeChest(f); else SC.step(f, { mx: 1, my: 1 }); }
+  ok(Math.abs(f.h.x) <= SC.B && Math.abs(f.h.y) <= SC.B, `맵 끝을 넘지 못해요 (${Math.round(f.h.x)}, ${Math.round(f.h.y)})`);
+  // 다시 뽑기 · 건너뛰기 · 봉인
+  const p = SC.create(12, { stage: 3, stats: T }); p.pending = 2; SC.step(p, {});
+  const c0 = JSON.stringify(p.choices);
+  ok(p.rer === 2 && SC.reroll(p) && p.rer === 1 && p.phase === 'pick', '다시 뽑기 (횟수가 줄어요)');
+  const bi = p.choices.findIndex(x => x.t === 'wn' || x.t === 'pn');
+  if (bi >= 0) { const bid = p.choices[bi].id; ok(SC.banish(p, bi) && p.ban.has(bid) && p.bnh === 0 && !p.choices.some(x => x.id === bid), `봉인: ${SC.nameOf(bid)} 은(는) 이번 판에 다시 안 나와요`); }
+  const hp1 = p.h.hp; p.h.hp = p.h.maxHp * 0.5;
+  ok(SC.skip(p) && p.skp === 0 && p.h.hp > p.h.maxHp * 0.5 && p.phase === 'pick' && p.pending === 1, '건너뛰기: 체력 조금 회복 · 다음 카드로');
+  void c0; void hp1;
+  // 상자: 1 · 3 · 5개 자동 (황금 상자 3 · 5)
+  const ch = SC.create(14, { stage: 5, stats: T }); ch.it.push({ k: 'gchest', x: 0, y: 0, pull: false, t: 0 }); SC.step(ch, {});
+  const cn = ch.chest ? ch.chest.n : 0;
+  ok(ch.phase === 'chest' && [3, 5].includes(cn) && ch.chest.got.length === cn && SC.closeChest(ch) && ch.phase === 'play', `황금 상자: ${cn}개 한꺼번에 · 닫으면 계속`);
+  // 난이도: 적 체력 · 피해
+  const e1 = SC.create(3, { stage: 6, diff: 1, stats: T }), e4 = SC.create(3, { stage: 6, diff: 4, stats: T });
+  ok(Math.abs(e4.hpMul / e1.hpMul - 2.8 / 0.55) < 1e-6 && e4.dmgMul > e1.dmgMul * 3, '지옥은 하보다 적 체력 ×5 · 피해 ×3.6');
+  // 결과: 도감 칸 · 히든 챕터 · 난이도
+  const rs = SC.result(f);
+  ok(rs.d === 2 && rs.got.includes('w:blaster') && rs.got.includes('f:f_blade') && rs.got.includes('h:2') && rs.hid === 2, `결과에 도감 칸 · 히든 (${rs.got.length}칸)`);
+  // 모든 무기 · 합체 · 히든이 실제로 피해를 줘요
+  const all = [...Object.keys(SC.W), ...SC.FUSE.map(x => x.id), 'h_hole', 'h_dragon', 'h_laser'], dead = [];
+  for (const id of all) {
+    const z = SC.create(5, { stage: 4, stats: { ...T, atk: 300, hp: 99999 } });
+    z.w = []; z.w.push({ id, lv: 5, evo: !!SC.W[id] && !!SC.W[id].pair, cd: 0.2, t: 0, on: true, ang: 0, lb: 0, star: 0, hid: !!SC.HID_BY[id], fused: !!SC.FUSE_BY[id] });
+    for (let i = 0; i < 60 * 25; i++) { if (z.phase === 'pick') SC.choose(z, 0); else if (z.phase === 'chest') SC.closeChest(z); else if (z.phase === 'dead') break; else SC.step(z, { mx: Math.cos(i / 90), my: Math.sin(i / 70) }); }
+    if (!(z.dmgBy[id] > 0)) dead.push(id);
+  }
+  ok(!dead.length, `무기 ${all.length}가지 모두 피해를 줘요${dead.length ? ' (안 됨: ' + dead.join() + ')' : ''}`);
   // 쓰러짐 · 부활
   const d = SC.create(11, { stage: 10, stats: { ...fresh('surv'), hp: 5 } });
   for (let i = 0; i < 60 * 120 && d.phase !== 'dead'; i++) { if (d.phase === 'pick') SC.choose(d, 0); else SC.step(d, { mx: 0, my: 0 }); }

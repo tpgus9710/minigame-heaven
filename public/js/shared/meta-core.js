@@ -1,13 +1,16 @@
 /* =====================================================================
- *  🎒 키우기 게임 공통 규칙 (v15.0) — 생존 특공대(surv) · 궁수 던전(archer) · 네온 호라이즌(neon)
+ *  🎒 키우기 게임 공통 규칙 (v16.0) — 생존 특공대(surv) · 궁수 던전(archer) · 네온 호라이즌(neon)
  *  서버(lib/meta.js)와 화면(js/meta.js — 로그인하지 않았을 때 이 기기에 저장)이 똑같이 써요.
  *
  *  생존 특공대 · 궁수 던전
- *   - 장비 6칸(무기 · 목걸이 · 장갑 · 갑옷 · 벨트 · 신발) · 등급 5단계(일반 → 고급 → 희귀 → 영웅 → 전설)
- *   - 골드로 장비 레벨업 (등급마다 최대 레벨 10 · 20 · 30 · 40 · 50)
+ *   - 장비 6칸(무기 · 목걸이 · 장갑 · 갑옷 · 벨트 · 신발) · 등급 6단계(일반 → 고급 → 희귀 → 영웅 → 전설 → 신화)
+ *   - 골드로 장비 레벨업 (등급마다 최대 레벨 10 · 20 · 30 · 40 · 50 · 60) · 12% 확률로 「대성공」 (+2레벨)
  *   - 합성: 같은 칸 · 같은 등급 장비 3개 → 첫 장비가 한 등급 위로 (재료에 쓴 강화 골드는 돌려받아요)
  *   - 상자: 무료(4시간마다) · 골드 · 보석 / 판매 / 재능(골드로 공격 · 체력 · 회복 · 골드 · 경험치)
- *   - 스테이지 10개: 깨면 다음 스테이지가 열려요 · 처음 깨면 보석 + 장비
+ *   - 궁수 던전: 스테이지 10개 · 깨면 다음 스테이지가 열려요 · 처음 깨면 보석 + 장비
+ *   - 생존 특공대 (v16): 스테이지 30개(챕터 3) × 난이도 4(하 · 중 · 상 · 지옥) · 난이도마다 첫 클리어 보상
+ *     도감(무기 · 보조 장비 · 진화 · 합체 · 히든) — 처음 발견하면 보석 · 10칸마다 공격 · 체력 +2%
+ *     스테이지를 깰수록 새 무기 · 보조 장비가 판에 나오기 시작해요 (UNLOCK_W · UNLOCK_P)
  *  네온 호라이즌
  *   - 코스 10개(별 3개) · 무한 질주 · 골드로 기체 구입 · 기체마다 튜닝 3가지(조향 · 니트로 · 자석)
  *
@@ -20,24 +23,29 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const GAMES = ['surv', 'archer', 'neon'];
-  const STAGES = 10;
+  const STAGES = 10;                                         // 궁수 던전 · 네온 호라이즌
+  const SV_STAGES = 30;                                      // 생존 특공대 (v16: 챕터 3 × 10)
+  const NST = g => (g === 'surv' ? SV_STAGES : STAGES);
   const RAR = [
     { n: '일반', c: '#9aa5b4', max: 10, mul: 1 },
     { n: '고급', c: '#3ec27f', max: 20, mul: 1.35 },
     { n: '희귀', c: '#3d9bff', max: 30, mul: 1.8 },
     { n: '영웅', c: '#a35cff', max: 40, mul: 2.4 },
     { n: '전설', c: '#ffab1a', max: 50, mul: 3.2 },
+    { n: '신화', c: '#ff4d6d', max: 60, mul: 4.3 },            // v16: 전설 3개를 합성하면
   ];
   const SLOTS = ['weapon', 'neck', 'glove', 'armor', 'belt', 'shoe'];
   const SLOT_N = { weapon: '무기', neck: '목걸이', glove: '장갑', armor: '갑옷', belt: '벨트', shoe: '신발' };
-  /** 희귀 등급부터 붙는 덤 (칸마다 하나) — [희귀, 영웅, 전설] */
+  /** 희귀 등급부터 붙는 덤 (칸마다 하나) — [희귀, 영웅, 전설, 신화] */
   const PERK = {
-    neck: { k: 'xp', n: '경험치', v: [0.1, 0.2, 0.3] },
-    glove: { k: 'crit', n: '치명타 확률', v: [0.05, 0.08, 0.12] },
-    armor: { k: 'red', n: '받는 피해 감소', v: [0.05, 0.08, 0.12] },
-    belt: { k: 'heal', n: '회복량', v: [0.2, 0.35, 0.5] },
-    shoe: { k: 'spd', n: '이동 속도', v: [0.05, 0.08, 0.12] },
+    neck: { k: 'xp', n: '경험치', v: [0.1, 0.2, 0.3, 0.4] },
+    glove: { k: 'crit', n: '치명타 확률', v: [0.05, 0.08, 0.12, 0.16] },
+    armor: { k: 'red', n: '받는 피해 감소', v: [0.05, 0.08, 0.12, 0.16] },
+    belt: { k: 'heal', n: '회복량', v: [0.2, 0.35, 0.5, 0.7] },
+    shoe: { k: 'spd', n: '이동 속도', v: [0.05, 0.08, 0.12, 0.16] },
   };
+  /** 주무기 등급 특성 (생존 특공대): 판 시작 레벨 · 주무기 피해 배수 */
+  const MAIN_LV = [1, 1, 2, 3, 4, 5], MAIN_K = [1, 1.1, 1.15, 1.2, 1.3, 1.45];
   /** 장비 목록: atk · hp 는 1레벨 일반 기준 (레벨마다 +12% · 등급 배수) */
   const ITEMS = {
     surv: {
@@ -82,7 +90,16 @@
     { k: 'gold', n: '보물 사냥꾼', d: '골드 +5%', per: 0.05, max: 10, base: 250 },
     { k: 'xp', n: '빠른 성장', d: '경험치 +4%', per: 0.04, max: 10, base: 250 },
   ];
-  const TAL_BY = Object.fromEntries(TAL.map(t => [t.k, t]));
+  /** 생존 특공대만: 레벨업 카드 다루기 · 줍기 · 행운 (cnt = 판마다 쓸 수 있는 횟수) */
+  const TAL_SV = [
+    { k: 'reroll', n: '다시 뽑기', d: '레벨업 카드 다시 뽑기 +1번', per: 1, max: 3, base: 600, grow: 2.2, cnt: true },
+    { k: 'skip', n: '건너뛰기', d: '레벨업 건너뛰기 +1번 (체력 회복)', per: 1, max: 3, base: 400, grow: 2.2, cnt: true },
+    { k: 'banish', n: '봉인', d: '카드 봉인 +1번 (이번 판에 다시 안 나와요)', per: 1, max: 3, base: 900, grow: 2.2, cnt: true },
+    { k: 'magnet', n: '자석 손', d: '줍는 거리 +10%', per: 0.1, max: 5, base: 300 },
+    { k: 'luck', n: '행운', d: '치명타 +2% · 상자에서 더 많이', per: 0.02, max: 5, base: 500 },
+  ];
+  const TAL_BY = Object.fromEntries([...TAL, ...TAL_SV].map(t => [t.k, t]));
+  const talOf = g => (g === 'surv' ? TAL.concat(TAL_SV) : TAL);
   const INV_MAX = 80;
   const FREE_MS = 4 * 3600 * 1000;
   const CHEST = {
@@ -90,25 +107,60 @@
     gold: { n: '보급 상자', cost: 1500, cur: 'gold', odds: [70, 25, 5, 0, 0] },
     gem: { n: '보석 상자', cost: 120, cur: 'gem', odds: [0, 60, 32, 7, 1] },
   };
-  const SELL = [40, 120, 350, 900, 2200];
+  const SELL = [40, 120, 350, 900, 2200, 5200];
   const REVIVE_GEM = 30;
   const r10 = v => Math.round(v / 10) * 10;
   const upCost = lv => r10(30 * Math.pow(1.12, lv - 1));                 // lv → lv+1
   const spentTo = lv => { let s = 0; for (let i = 1; i < lv; i++) s += upCost(i); return s; };
-  const talCost = (k, lv) => r10(TAL_BY[k].base * Math.pow(1.25, lv));    // lv → lv+1
+  const talCost = (k, lv) => r10(TAL_BY[k].base * Math.pow(TAL_BY[k].grow || 1.25, lv));    // lv → lv+1
+  const GREAT = 0.12;                                                       // 강화 대성공 확률 (+2레벨)
   const itemVal = (base, lv, r) => (base || 0) * (1 + 0.12 * (lv - 1)) * RAR[r].mul;
 
   /* ── 스테이지 · 보상 ── */
-  const SURV_DUR = [300, 300, 330, 330, 360, 360, 390, 390, 420, 420];   // 초 (보스는 이 시간에 나와요)
+  const SURV_DUR = [300, 300, 330, 330, 360, 360, 390, 390, 420, 420,     // 초 (보스는 이 시간에 나와요) · 챕터 1
+    330, 330, 360, 360, 390, 390, 390, 420, 420, 420,                      // 챕터 2
+    360, 360, 390, 390, 390, 420, 420, 420, 420, 420];                     // 챕터 3 — 한 판 5 ~ 7분
   const ARCH_ROOMS = 10;
-  /** 권장 전투력 (밸런스 봇이 무난히 깨던 전투력 — 홈 화면에 보여 줘요) */
-  const REC_POWER = { surv: [600, 1100, 1500, 1900, 2200, 2700, 3200, 4000, 4500, 5200], archer: [600, 800, 1000, 1300, 1500, 1700, 2000, 2300, 2600, 3000] };
-  const clearGold = s => r10(150 * Math.pow(1.32, s - 1));
+  /** 권장 전투력 (밸런스 봇이 무난히 깨던 전투력 · 「중」 기준 — 홈 화면에 보여 줘요) */
+  const REC_POWER = {
+    surv: [700, 1300, 2000, 2500, 3000, 3400, 4200, 5600, 7200, 8200, 8900, 9700, 10600, 11200, 12100, 13000, 13900, 14400, 15300, 17700,
+      20400, 22800, 23600, 24300, 25000, 25800, 26600, 27400, 28200, 29000],
+    archer: [600, 800, 1000, 1300, 1500, 1700, 2000, 2300, 2600, 3000] };
+  /** 난이도 (생존 특공대): 1 하 · 2 중 · 3 상 · 4 지옥 — 적 체력 · 피해 · 나오는 수 · 보상 배수 */
+  const DIFF = [null,
+    { n: '하', c: '#3ec27f', hp: 0.55, dmg: 0.55, rate: 0.85, gold: 0.7, gem: 0.5, rar: -1, drop: 0.2, rec: 0.6, pts: 1 },
+    { n: '중', c: '#3d9bff', hp: 1, dmg: 1, rate: 1, gold: 1, gem: 1, rar: 0, drop: 0.35, rec: 1, pts: 2 },
+    { n: '상', c: '#ff8a1a', hp: 1.7, dmg: 1.45, rate: 1.15, gold: 1.8, gem: 1.5, rar: 1, drop: 0.55, rec: 1.55, pts: 3 },
+    { n: '지옥', c: '#ff3b5c', hp: 2.8, dmg: 2.0, rate: 1.3, gold: 3.5, gem: 2.5, rar: 2, drop: 0.85, rec: 2.3, pts: 5 },
+  ];
+  const recPower = (g, st, d) => Math.round((REC_POWER[g][st - 1] || 0) * (g === 'surv' ? DIFF[d || 2].rec : 1) / 100) * 100;
+  const clearGold = s => r10(s <= 10 ? 150 * Math.pow(1.32, s - 1) : 150 * Math.pow(1.32, 9) * Math.pow(1.12, s - 10));
   const coinVal = s => 3 + s;
+  const chapterOf = s => Math.min(3, Math.max(1, Math.ceil(s / 10)));
+
+  /* ── 생존 특공대 도감 (무기 · 보조 장비 · 진화 · 합체 · 히든) ── 규칙 · 그림은 surv-core.js · surv-art.js */
+  const SV_W = ['blaster', 'shotgun', 'saber', 'launcher', 'drone', 'lightning', 'saw', 'rocket', 'molotov', 'whip', 'wand', 'knife', 'axe', 'cross', 'aura', 'frost', 'beam', 'cat', 'bird_w', 'bird_b'];
+  const SV_MAIN = ['blaster', 'shotgun', 'saber', 'launcher'];
+  const SV_P = ['ammo', 'cube', 'lens', 'fuel', 'sneaker', 'fitness', 'magnet', 'armor', 'clover', 'crown', 'heart', 'mirror'];
+  const SV_E = SV_W.filter(id => id !== 'bird_w' && id !== 'bird_b');   // 진화 18 (새 둘은 합체만)
+  const SV_F = ['f_birds', 'f_drone', 'f_storm', 'f_meteor', 'f_blade', 'f_leopard', 'f_dragon', 'f_rail', 'f_dance', 'f_carpet'];
+  const SV_H = [1, 2, 3];                                    // 챕터마다 히든 무기 (맵 오른쪽 아래 구석)
+  const DEX_KEYS = [...SV_W.map(i => 'w:' + i), ...SV_P.map(i => 'p:' + i), ...SV_E.map(i => 'e:' + i), ...SV_F.map(i => 'f:' + i), ...SV_H.map(i => 'h:' + i)];
+  const DEX_SET = new Set(DEX_KEYS);
+  const DEX_GEM = { w: 3, p: 2, e: 10, f: 20, h: 50 };      // 처음 발견하면 보석
+  const dexBonus = s => Math.min(0.12, Math.floor(((s && s.dex) || []).length / 10) * 0.02);   // 10칸마다 공격 · 체력 +2%
+  /** 깬 스테이지 수만큼 판에 나오기 시작하는 무기 · 보조 장비 (없으면 처음부터) */
+  const UNLOCK_W = { axe: 1, cross: 2, aura: 3, frost: 4, beam: 6, cat: 8, bird_w: 12, bird_b: 12 };
+  const UNLOCK_P = { clover: 3, mirror: 5, crown: 7, heart: 9 };
+  const svPool = clear => ({ w: SV_W.filter(id => !SV_MAIN.includes(id) && (UNLOCK_W[id] || 0) <= clear), p: SV_P.filter(id => (UNLOCK_P[id] || 0) <= clear) });
+  /** 생존 특공대 첫 클리어 장비 등급 (스테이지 30개) · 1 · 4 · 7 · 10 번째는 꼭 무기 */
+  const FIRST_R_SV = [1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 3, 3, 3, 3, 4, 3, 3, 3, 3, 4];
+  const firstSlotSV = s => ([1, 4, 7, 0].includes(s % 10) ? 'weapon' : '');
   /** 처음 깼을 때 주는 장비 등급 · 그 뒤 다시 깨면 35% 확률로 주는 장비 등급표 */
   const FIRST_R = [1, 1, 2, 2, 2, 2, 3, 3, 3, 4];
   const FIRST_SLOT = ['weapon', '', '', 'weapon', '', '', 'weapon', '', '', 'weapon'];   // 1 · 4 · 7 · 10스테이지는 꼭 무기 (무기 등급이 막히지 않게)
-  const DROP_ODDS = s => (s <= 3 ? [60, 35, 5, 0, 0] : s <= 6 ? [35, 45, 18, 2, 0] : s <= 9 ? [15, 45, 32, 7, 1] : [5, 35, 42, 15, 3]);
+  const DROP_ODDS = s => (s <= 3 ? [60, 35, 5, 0, 0] : s <= 6 ? [35, 45, 18, 2, 0] : s <= 9 ? [15, 45, 32, 7, 1] : s <= 15 ? [5, 35, 42, 15, 3] : s <= 22 ? [0, 25, 45, 24, 6] : [0, 12, 44, 32, 12]);
+  const dropOddsSV = (s, d) => DROP_ODDS(Math.max(1, s + (d - 2) * 5));     // 상 · 지옥은 더 좋은 장비
 
   /* ── 네온 호라이즌 ── */
   const SHIPS = [
@@ -139,7 +191,8 @@
   /* ═════════ 저장 모양 ═════════ */
   function fresh(g, now) {
     if (g === 'neon') return { v: 1, gold: 0, ships: { spark: { s: 0, n: 0, m: 0 } }, cur: 'spark', clear: 0, stars: Array(STAGES).fill(0), best: 0, run: null, runs: 0 };
-    const s = { v: 1, gold: 0, gem: 0, items: [], eq: {}, tal: {}, clear: 0, prog: Array(STAGES).fill(0), first: 0, free: 0, run: null, seq: 1, runs: 0 };
+    const s = { v: 1, gold: 0, gem: 0, items: [], eq: {}, tal: {}, clear: 0, prog: Array(NST(g)).fill(0), first: 0, free: 0, run: null, seq: 1, runs: 0 };
+    if (g === 'surv') { s.v = 2; delete s.first; s.best = Array(SV_STAGES).fill(0); s.fd = Array(SV_STAGES).fill(0); s.dex = []; }
     for (const id of START[g]) { const it = { u: s.seq++, id, r: 0, lv: 1 }; s.items.push(it); s.eq[ITEMS[g][id].slot] = it.u; }
     void now;
     return s;
@@ -149,7 +202,7 @@
     if (!GAMES.includes(g)) return null;
     const o = raw && typeof raw === 'object' ? raw : null;
     if (!o) return fresh(g, now);
-    const run = o.run && typeof o.run === 'object' && typeof o.run.id === 'string' ? { id: o.run.id.slice(0, 24), s: int(o.run.s, 0, STAGES), at: num(o.run.at, 0, 9e15), rv: int(o.run.rv, 0, 9), m: o.run.m === 'endless' ? 'endless' : '' } : null;
+    const run = o.run && typeof o.run === 'object' && typeof o.run.id === 'string' ? { id: o.run.id.slice(0, 24), s: int(o.run.s, 0, NST(g)), at: num(o.run.at, 0, 9e15), rv: int(o.run.rv, 0, 9), m: o.run.m === 'endless' ? 'endless' : '', d: int(o.run.d || 2, 1, 4) } : null;
     if (g === 'neon') {
       const ships = {};
       if (o.ships && typeof o.ships === 'object') for (const id of Object.keys(o.ships)) if (SHIP_BY[id]) { const t = o.ships[id] || {}; ships[id] = { s: int(t.s, 0, TUNE_MAX), n: int(t.n, 0, TUNE_MAX), m: int(t.m, 0, TUNE_MAX) }; }
@@ -169,10 +222,23 @@
       if (w) eq.weapon = w.u; else { const it = { u: seq++, id: START[g][0], r: 0, lv: 1 }; items.push(it); eq.weapon = it.u; }
     }
     const tal = {};
-    if (o.tal && typeof o.tal === 'object') for (const t of TAL) { const v = int(o.tal[t.k], 0, t.max); if (v) tal[t.k] = v; }
-    const prog = Array.from({ length: STAGES }, (_, i) => Math.round(num(Array.isArray(o.prog) ? o.prog[i] : 0, 0, 1) * 100) / 100);
-    return { v: 1, gold: int(o.gold, 0, 1e9), gem: int(o.gem, 0, 1e9), items, eq, tal, clear: int(o.clear, 0, STAGES), prog,
-      first: int(o.first, 0, (1 << STAGES) - 1), free: num(o.free, 0, 9e15), run, seq, runs: int(o.runs, 0, 1e9) };
+    if (o.tal && typeof o.tal === 'object') for (const t of talOf(g)) { const v = int(o.tal[t.k], 0, t.max); if (v) tal[t.k] = v; }
+    const N = NST(g), prog = Array.from({ length: N }, (_, i) => Math.round(num(Array.isArray(o.prog) ? o.prog[i] : 0, 0, 1) * 100) / 100);
+    const base = { gold: int(o.gold, 0, 1e9), gem: int(o.gem, 0, 1e9), items, eq, tal, clear: int(o.clear, 0, N), prog, free: num(o.free, 0, 9e15), run, seq, runs: int(o.runs, 0, 1e9) };
+    if (g !== 'surv') return { v: 1, ...base, first: int(o.first, 0, (1 << STAGES) - 1) };
+    // 생존 특공대 v2 (스테이지 30 · 난이도) — v1(스테이지 10)이면 깬 스테이지를 「중」으로 깬 걸로 옮겨요
+    let best, fd;
+    if (o.v === 2) {
+      best = Array.from({ length: N }, (_, i) => int(Array.isArray(o.best) ? o.best[i] : 0, 0, 4));
+      fd = Array.from({ length: N }, (_, i) => int(Array.isArray(o.fd) ? o.fd[i] : 0, 0, 15));
+    } else {
+      const f1 = int(o.first, 0, (1 << STAGES) - 1);
+      best = Array.from({ length: N }, (_, i) => (i < base.clear ? 2 : 0));
+      fd = Array.from({ length: N }, (_, i) => (i < STAGES && f1 & (1 << i) ? 2 : 0));
+    }
+    for (let i = 0; i < base.clear; i++) if (!best[i]) best[i] = 1;           // 깬 스테이지는 적어도 「하」
+    const dex = Array.isArray(o.dex) ? [...new Set(o.dex.filter(k => typeof k === 'string' && DEX_SET.has(k)))] : [];
+    return { v: 2, ...base, best, fd, dex };
   }
 
   /* ═════════ 능력치 ═════════ */
@@ -201,14 +267,18 @@
       if (sl === 'weapon') wpn = { id: it.id, r: it.r, lv: it.lv };
     }
     const tl = k => (s.tal[k] || 0) * TAL_BY[k].per;
-    atk *= 1 + tl('atk'); hp *= 1 + tl('hp');
-    return { atk: Math.round(atk), hp: Math.round(hp), crit: o.crit, red: o.red, heal: o.heal + tl('heal'), spd: o.spd, xp: o.xp + tl('xp'), gold: tl('gold'),
+    const dx = g === 'surv' ? dexBonus(s) : 0;
+    atk *= 1 + tl('atk') + dx; hp *= 1 + tl('hp') + dx;
+    const out = { atk: Math.round(atk), hp: Math.round(hp), crit: o.crit, red: o.red, heal: o.heal + tl('heal'), spd: o.spd, xp: o.xp + tl('xp'), gold: tl('gold'),
       wpn: wpn || { id: START[g][0], r: 0, lv: 1 },
-      startLv: g === 'surv' && wpn ? [1, 1, 2, 3, 4][wpn.r] : 1,
-      startAb: g === 'archer' && wpn ? [0, 0, 1, 1, 2][wpn.r] : 0 };
+      startLv: g === 'surv' && wpn ? MAIN_LV[wpn.r] : 1,
+      startAb: g === 'archer' && wpn ? [0, 0, 1, 1, 2, 3][wpn.r] : 0 };
+    if (g === 'surv') Object.assign(out, { mainK: wpn ? MAIN_K[wpn.r] : 1, crit: o.crit + tl('luck'), luck: s.tal.luck || 0, magnet: tl('magnet'), dex: dx,
+      reroll: 1 + (s.tal.reroll || 0), skip: 1 + (s.tal.skip || 0), banish: s.tal.banish || 0, pool: svPool(s.clear) });
+    return out;
   }
   /** 전투력 (화면 표시용 한 숫자) */
-  const power = (g, s) => { if (g === 'neon') return 0; const st = stats(g, s); return Math.round(st.atk * 10 + st.hp * 2 + (st.crit + st.red + st.spd) * 1000 + st.heal * 300 + st.xp * 400); };
+  const power = (g, s) => { if (g === 'neon') return 0; const st = stats(g, s); return Math.round(st.atk * 10 * (st.mainK ? 1 + (st.mainK - 1) * 0.5 : 1) + st.hp * 2 + (st.crit + st.red + st.spd) * 1000 + st.heal * 300 + st.xp * 400); };
 
   /* ═════════ 홈에서 하는 일 ═════════ */
   function newItem(g, s, rnd, r, slot) {
@@ -238,16 +308,17 @@
       }
       case 'up': {
         if (!it) return bad('noitem');
-        const n = int(a.n || 1, 1, 50);
-        let done = 0;
+        const n = int(a.n || 1, 1, 60), lv0 = it.lv;
+        let done = 0, great = 0;
         for (let i = 0; i < n; i++) {
           if (it.lv >= RAR[it.r].max) break;
           const c = upCost(it.lv);
           if (s.gold < c) break;
-          s.gold -= c; it.lv++; done++;
+          s.gold -= c; done++;
+          if (it.lv + 2 <= RAR[it.r].max && rnd() < GREAT) { it.lv += 2; great++; } else it.lv++;   // 대성공: 한 번 값으로 +2
         }
         if (!done) return bad(it.lv >= RAR[it.r].max ? 'maxlv' : 'gold');
-        return { ok: true, out: { n: done } };
+        return { ok: true, out: { n: it.lv - lv0, buys: done, great } };
       }
       case 'merge': {
         const us = Array.isArray(a.us) ? a.us.slice(0, 3) : [];
@@ -298,7 +369,7 @@
         return { ok: true, out: { item: { ...item } } };
       }
       case 'tal': {
-        const t = TAL_BY[a.k]; if (!t) return bad('bad');
+        const t = TAL_BY[a.k]; if (!t || !talOf(g).includes(t)) return bad('bad');
         const lv = s.tal[t.k] || 0;
         if (lv >= t.max) return bad('maxlv');
         const c = talCost(t.k, lv);
@@ -343,9 +414,13 @@
   }
 
   /* ═════════ 판 시작 · 끝 ═════════ */
-  function canStart(g, s, stage, mode) {
+  function canStart(g, s, stage, mode, d) {
     if (g === 'neon' && mode === 'endless') return true;
-    return Number.isInteger(stage) && stage >= 1 && stage <= Math.min(STAGES, s.clear + 1);
+    if (!(Number.isInteger(stage) && stage >= 1 && stage <= Math.min(NST(g), s.clear + 1))) return false;
+    if (g !== 'surv') return true;
+    d = d == null ? 2 : d;
+    if (!Number.isInteger(d) || d < 1 || d > 4) return false;
+    return d < 4 || (s.best[stage - 1] || 0) >= 3;                 // 지옥: 그 스테이지를 「상」으로 깨야 열려요
   }
   /** 화면이 보낸 결과를 믿을 수 있는 만큼으로 줄여요 (elapsed: 실제로 흐른 초) */
   function sanitize(g, run, res, elapsed) {
@@ -354,10 +429,18 @@
     if (g === 'surv') {
       const dur = SURV_DUR[run.s - 1];
       const t = num(r.t, 0, Math.min(T, dur + 900));
-      const k = int(r.k, 0, Math.floor(t * 12 + 60));
-      const c = int(r.c, 0, Math.floor(k * 0.15 + 80));
+      const k = int(r.k, 0, Math.floor(t * 18 + 60));
+      const c = int(r.c, 0, Math.floor(k * 0.2 + 160));
       const clr = r.clr === true && t >= dur - 3;
-      return { t, k, c, clr };
+      // 도감: 판에서 얻은 것 (진화는 40초 · 합체는 90초 넘게 버텨야 · 히든은 이 챕터 것만 · 12초 넘게)
+      const ch = chapterOf(run.s), got = [];
+      if (Array.isArray(r.got)) for (const k2 of r.got.slice(0, 90)) {
+        if (typeof k2 !== 'string' || !DEX_SET.has(k2) || got.includes(k2)) continue;
+        const ty = k2[0];
+        if ((ty === 'e' && t < 40) || (ty === 'f' && t < 90) || (ty === 'h' && (k2 !== 'h:' + ch || t < 12))) continue;
+        got.push(k2);
+      }
+      return { t, k, c, clr, got, hid: got.includes('h:' + ch) ? ch : 0 };
     }
     if (g === 'archer') {
       const t = num(r.t, 0, T);
@@ -410,7 +493,8 @@
       return { rw: { gold, stars, newStars: stars & ~old, first: firstClr }, rec: null, win: res.clr };
     }
     const S = stats(g, s);
-    const frac = g === 'surv' ? (res.clr ? 1 : Math.min(0.99, res.t / (SURV_DUR[st - 1] + 45))) : (res.clr ? 1 : Math.min(0.99, res.room / ARCH_ROOMS));
+    if (g === 'surv') return finishSV(s, run, res, rnd, S);
+    const frac = res.clr ? 1 : Math.min(0.99, res.room / ARCH_ROOMS);
     const cv = coinVal(st);
     let gold = res.c * cv + Math.round(clearGold(st) * (res.clr ? 1 : 0.5 * frac));
     gold = Math.round(gold * (1 + S.gold));
@@ -432,11 +516,47 @@
     s.gold = Math.min(1e9, s.gold + gold); s.gem = Math.min(1e9, s.gem + gem);
     return { rw: { gold, gem, items, first, frac, clr: res.clr }, rec: recOf(s), win: res.clr };
   }
-  /** 순위 기록 값: 깬 스테이지 수 + 다음 스테이지 진행(0 ~ 0.99) */
-  const recOf = s => (s.clear >= STAGES ? STAGES : Math.round((s.clear + Math.min(0.99, s.prog[s.clear] || 0)) * 100) / 100);
+  /** 생존 특공대 판 끝 (난이도 · 도감 · 새로 열린 무기) */
+  function finishSV(s, run, res, rnd, S) {
+    const st = run.s, d = run.d || 2, D = DIFF[d], g = 'surv';
+    const frac = res.clr ? 1 : Math.min(0.99, res.t / (SURV_DUR[st - 1] + 45));
+    let gold = res.c * coinVal(st) + Math.round(clearGold(st) * (res.clr ? 1 : 0.5 * frac));
+    gold = Math.round(gold * D.gold * (1 + S.gold));
+    let gem = 0;
+    const items = [], bit = 1 << (d - 1);
+    const first = res.clr && !(s.fd[st - 1] & bit);
+    const pool0 = svPool(s.clear);
+    if (res.clr) {
+      if (first) {
+        s.fd[st - 1] |= bit;
+        gem += Math.round((20 + 6 * st) * D.gem);
+        const r = Math.max(0, Math.min(4, FIRST_R_SV[st - 1] + D.rar));
+        if (s.items.length < INV_MAX) items.push({ ...newItem(g, s, rnd, r, firstSlotSV(st)) });
+      } else {
+        gem += [0, 3, 5, 8, 12][d];
+        if (rnd() < D.drop && s.items.length < INV_MAX) items.push({ ...newItem(g, s, rnd, pickOdds(dropOddsSV(st, d), rnd)) });
+      }
+      s.best[st - 1] = Math.max(s.best[st - 1] || 0, d);
+      if (st === s.clear + 1) s.clear = st;
+    }
+    s.prog[st - 1] = Math.max(s.prog[st - 1], Math.round(frac * 100) / 100);
+    // 도감: 처음 얻은 것마다 보석
+    const dex = [];
+    let dexGem = 0;
+    for (const k of res.got || []) if (DEX_SET.has(k) && !s.dex.includes(k)) { s.dex.push(k); dex.push(k); dexGem += DEX_GEM[k[0]] || 0; }
+    gem += dexGem;
+    const pool1 = svPool(s.clear), unlock = [...pool1.w.filter(x => !pool0.w.includes(x)), ...pool1.p.filter(x => !pool0.p.includes(x))];
+    s.gold = Math.min(1e9, s.gold + gold); s.gem = Math.min(1e9, s.gem + gem);
+    return { rw: { gold, gem, items, first, frac, clr: res.clr, d, dex, dexGem, unlock, hid: res.hid || 0 }, rec: recOf(s), win: res.clr };
+  }
+  /** 순위 기록 값 — 궁수 던전: 깬 스테이지 수 + 다음 스테이지 진행(0 ~ 0.99) · 생존 특공대: 깬 스테이지 × 1000 + 정복 점수(하 1 · 중 2 · 상 3 · 지옥 5) */
+  const conquer = s => (s.best || []).reduce((a, b) => a + (b ? DIFF[b].pts : 0), 0);
+  const recOf = s => (s.v === 2 ? (s.clear ? s.clear * 1000 + conquer(s) : null)
+    : s.clear >= STAGES ? STAGES : Math.round((s.clear + Math.min(0.99, s.prog[s.clear] || 0)) * 100) / 100);
   /** 순위 값 보여 주기 (account.js REC_FMT) */
   const recText = v => {
     v = Number(v) || 0;
+    if (v >= 1000) return `${Math.floor(v / 1000)}스테이지 · 정복 ${Math.round(v % 1000)}점`;
     const n = Math.floor(v + 1e-6), f = Math.round((v - n) * 100);
     if (n >= STAGES) return `${STAGES}스테이지 클리어`;
     if (f <= 0) return n ? `${n}스테이지 클리어` : '1스테이지 0%';
@@ -444,8 +564,9 @@
   };
 
   return {
-    GAMES, STAGES, RAR, SLOTS, SLOT_N, PERK, ITEMS, START, HERO, TAL, TAL_BY, INV_MAX, FREE_MS, CHEST, SELL, REVIVE_GEM,
-    SURV_DUR, ARCH_ROOMS, REC_POWER, FIRST_R, FIRST_SLOT, SHIPS, SHIP_BY, TUNE, TUNE_MAX, NEON_LEN, NEON_V0, NEON_V1,
+    GAMES, STAGES, SV_STAGES, NST, RAR, SLOTS, SLOT_N, PERK, MAIN_LV, MAIN_K, ITEMS, START, HERO, TAL, TAL_SV, TAL_BY, talOf, INV_MAX, FREE_MS, CHEST, SELL, REVIVE_GEM, GREAT,
+    SURV_DUR, ARCH_ROOMS, REC_POWER, recPower, DIFF, FIRST_R, FIRST_SLOT, FIRST_R_SV, firstSlotSV, SHIPS, SHIP_BY, TUNE, TUNE_MAX, NEON_LEN, NEON_V0, NEON_V1,
+    SV_W, SV_MAIN, SV_P, SV_E, SV_F, SV_H, DEX_KEYS, DEX_GEM, UNLOCK_W, UNLOCK_P, svPool, dexBonus, chapterOf, conquer,
     upCost, spentTo, talCost, tuneCost, clearGold, coinVal, neonClearGold, itemStats, stats, power,
     fresh, norm, act, canStart, sanitize, finish, recOf, recText, pickOdds,
   };

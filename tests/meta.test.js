@@ -1,6 +1,7 @@
-// 🎒 키우기 게임 저장 검사 (v15.0) — 규칙 public/js/shared/meta-core.js + 서버 lib/meta.js
+// 🎒 키우기 게임 저장 검사 (v16.0) — 규칙 public/js/shared/meta-core.js + 서버 lib/meta.js
 //  - 처음 저장(기본 장비) · 능력치 · 강화 · 합성(재료 골드 돌려받기) · 자동 합성 · 판매 · 상자 · 재능 · 기체 · 튜닝
 //  - 판 결과는 실제로 흐른 시간으로 줄여요 (빨리 끝냈다고 속일 수 없어요) · 처음 깨면 보석 + 장비 · 순위 기록은 서버가
+//  - v16 생존 특공대: 30스테이지 · 난이도(하 · 중 · 상 · 지옥) · 도감 · 판 재능 · 강화 대성공 · 신화 등급 · v1 저장 옮기기
 let fails = 0;
 const ok = (c, m, x = '') => { console.log((c ? '  ✅ ' : '  ❌ ') + m, c ? '' : x); if (!c) fails++; };
 const M = require('../public/js/shared/meta-core');
@@ -24,7 +25,7 @@ console.log('▶ 강화 · 합성 · 판매');
 {
   const s = M.fresh('surv', NOW); s.gold = 1000;
   const w = s.items[0];
-  let r = M.act('surv', s, 'up', { u: w.u, n: 3 }, Math.random, NOW);
+  let r = M.act('surv', s, 'up', { u: w.u, n: 3 }, seq(0.9), NOW);                 // 대성공 없이 (rnd 0.9)
   ok(r.ok && w.lv === 4 && s.gold === 1000 - M.spentTo(4), `강화 3번 (레벨 ${w.lv} · 남은 골드 ${s.gold})`);
   s.gold = 1e6;
   M.act('surv', s, 'up', { u: w.u, n: 50 }, Math.random, NOW);
@@ -79,7 +80,7 @@ console.log('▶ 상자 · 재능 · 부활');
 console.log('▶ 저장 고치기 (norm)');
 {
   const s = M.norm('surv', { gold: -5, gem: 'x', items: [{ u: 1, id: 'saber', r: 9, lv: 999 }, { u: 1, id: 'saber' }, { u: 3, id: 'nope' }, null], eq: { weapon: 7, armor: 1 }, tal: { atk: 99, zz: 3 }, prog: [2, -1], run: { id: 5 } }, NOW);
-  ok(s.gold === 0 && s.gem === 0 && s.items.length === 1 && s.items[0].r === 4 && s.items[0].lv === 50, '이상한 값은 고쳐요');
+  ok(s.gold === 0 && s.gem === 0 && s.items.length === 1 && s.items[0].r === 5 && s.items[0].lv === 60, '이상한 값은 고쳐요 (등급은 신화 · 레벨 60 까지)');
   ok(s.eq.weapon === 1 && !s.eq.armor && s.tal.atk === 20 && !s.tal.zz && s.prog[0] === 1 && s.prog[1] === 0 && s.run === null, '칸이 안 맞는 장착 · 모르는 재능은 버려요');
   ok(M.norm('surv', { items: [] }, NOW).eq.weapon > 0, '무기가 없으면 기본 무기를 줘요');
   ok(M.norm('zzz', {}, NOW) === null, '모르는 게임 → null');
@@ -92,16 +93,16 @@ console.log('▶ 판 결과 확인 (sanitize · finish)');
   const s = M.fresh('surv', NOW);
   const run = { id: 'r', s: 1, at: NOW, rv: 0, m: '' };
   let res = M.sanitize('surv', run, { t: 400, k: 99999, c: 9999, clr: true }, 30);
-  ok(res.t === 34 && !res.clr && res.k <= 34 * 12 + 60 && res.c <= res.k * 0.15 + 80, `30초만 지났는데 다 깼다고 보내면 → 34초 · 클리어 아님 (${JSON.stringify(res)})`);
+  ok(res.t === 34 && !res.clr && res.k <= 34 * 18 + 60 && res.c <= res.k * 0.2 + 160, `30초만 지났는데 다 깼다고 보내면 → 34초 · 클리어 아님 (${JSON.stringify(res)})`);
   res = M.sanitize('surv', run, { t: 305, k: 1500, c: 60, clr: true }, 320);
   ok(res.clr && res.t === 305, '시간이 맞으면 클리어');
   let out = M.finish('surv', s, run, res, seq(0.4, 0.5, 0.5));
-  ok(out.win && s.clear === 1 && out.rw.first && out.rw.gem === 30 && out.rw.items.length === 1 && out.rw.items[0].r === M.FIRST_R[0], `처음 깨면 보석 30 + 고급 장비 (${JSON.stringify(out.rw)})`);
+  ok(out.win && s.clear === 1 && out.rw.first && out.rw.gem === 26 && out.rw.items.length === 1 && out.rw.items[0].r === M.FIRST_R_SV[0] && M.ITEMS.surv[out.rw.items[0].id].slot === 'weapon', `처음 깨면 보석 26 + 고급 무기 (${JSON.stringify(out.rw)})`);
   ok(out.rw.gold === 60 * M.coinVal(1) + M.clearGold(1), `골드 = 동전 + 클리어 보너스 (${out.rw.gold})`);
-  ok(out.rec === 1 && M.recText(out.rec) === '1스테이지 클리어', `순위 값 1 → ${M.recText(out.rec)}`);
+  ok(out.rec === 1002 && M.recText(out.rec) === '1스테이지 · 정복 2점' && s.best[0] === 2 && s.fd[0] === 2, `순위 값 = 깬 스테이지 × 1000 + 정복 점수 → ${M.recText(out.rec)}`);
   res = M.sanitize('surv', { s: 2 }, { t: 150, k: 400, c: 10 }, 160);
   out = M.finish('surv', s, { s: 2 }, res, Math.random);
-  ok(!out.win && s.clear === 1 && s.prog[1] > 0.3 && out.rec > 1.3 && /^2스테이지 \d+%$/.test(M.recText(out.rec)), `지면 진행만 (${M.recText(out.rec)})`);
+  ok(!out.win && s.clear === 1 && s.prog[1] > 0.3 && out.rec === 1002, `지면 진행만 (${M.recText(out.rec)})`);
   ok(M.recText(0) === '1스테이지 0%' && M.recText(10) === '10스테이지 클리어' && M.recText(4.07) === '5스테이지 7%', '순위 글자');
   ok(!M.canStart('surv', s, 3) && M.canStart('surv', s, 2) && !M.canStart('surv', s, 0), '다음 스테이지까지만 시작할 수 있어요');
   const a = M.fresh('archer', NOW);
@@ -126,6 +127,50 @@ console.log('▶ 판 결과 확인 (sanitize · finish)');
   ok(M.act('neon', n, 'pick', { ship: 'omega' }, Math.random, NOW).why === 'notowned', '없는 기체는 못 골라요');
 }
 
+console.log('▶ v16 생존 특공대: 난이도 · 도감 · 재능 · 대성공 · 옮기기');
+{
+  const s = M.fresh('surv', NOW);
+  ok(s.v === 2 && s.prog.length === 30 && s.best.length === 30 && s.fd.length === 30 && Array.isArray(s.dex), '저장 v2 (스테이지 30 · 난이도별 기록 · 도감)');
+  ok(M.NST('surv') === 30 && M.NST('archer') === 10 && M.SURV_DUR.length === 30 && M.SURV_DUR.every(t => t >= 300 && t <= 420), '생존 특공대만 30스테이지 · 한 판 5 ~ 7분');
+  ok(M.canStart('surv', s, 1, '', 1) && M.canStart('surv', s, 1, '', 3) && !M.canStart('surv', s, 1, '', 4) && !M.canStart('surv', s, 1, '', 5), '지옥은 그 스테이지를 「상」으로 깨야 · 난이도는 1 ~ 4');
+  // 「상」으로 깨기 → 지옥 열림 · 난이도별 첫 클리어
+  const run = d => ({ id: 'r', s: 1, at: NOW, rv: 0, m: '', d });
+  const res = M.sanitize('surv', run(3), { t: 305, k: 1500, c: 60, clr: true, got: ['w:blaster', 'w:nope', 'e:blaster', 'h:2', 'h:1'] }, 320);
+  ok(res.clr && res.got.join() === 'w:blaster,e:blaster,h:1' && res.hid === 1, `도감: 모르는 칸 · 다른 챕터 히든은 버려요 (${res.got})`);
+  let out = M.finish('surv', s, run(3), res, seq(0.9, 0.5, 0.5));
+  ok(out.win && s.best[0] === 3 && (s.fd[0] & 4) && out.rw.gem === Math.round(26 * 1.5) + 3 + 10 + 50 && out.rw.dex.length === 3, `상 첫 클리어: 보석 ×1.5 + 도감 보석 (${out.rw.gem})`);
+  ok(out.rw.items[0].r === M.FIRST_R_SV[0] + 1, '상 첫 클리어 장비는 한 등급 위');
+  ok(M.canStart('surv', s, 1, '', 4), '이제 1스테이지 지옥이 열려요');
+  const g3 = out.rw.gold;
+  out = M.finish('surv', s, run(4), M.sanitize('surv', run(4), { t: 305, k: 1500, c: 60, clr: true }, 320), seq(0.9, 0.5, 0.5));
+  ok(out.rw.first && s.best[0] === 4 && out.rw.gold > g3 * 1.8, `지옥 첫 클리어 · 골드 ×3.5 (${g3} → ${out.rw.gold})`);
+  out = M.finish('surv', s, run(4), M.sanitize('surv', run(4), { t: 305, k: 1500, c: 60, clr: true }, 320), seq(0.9, 0.5, 0.5));
+  ok(!out.rw.first && out.rw.gem === 12, '다시 깨면 지옥 보석 12');
+  ok(M.recOf(s) === 1005 && M.conquer(s) === 5, `정복 점수: 지옥 5점 (${M.recText(M.recOf(s))})`);
+  // 도감 보너스
+  const s2 = M.fresh('surv', NOW); const a0 = M.stats('surv', s2).atk;
+  s2.dex = M.DEX_KEYS.slice(0, 20);
+  ok(M.dexBonus(s2) === 0.04 && M.stats('surv', s2).atk > a0 && M.DEX_KEYS.length === 63, `도감 20칸 → 공격 · 체력 +4% (${a0} → ${M.stats('surv', s2).atk})`);
+  // 새 무기는 스테이지를 깨면 나와요
+  ok(!M.svPool(0).w.includes('axe') && M.svPool(1).w.includes('axe') && M.svPool(12).w.includes('bird_b') && !M.svPool(30).w.includes('blaster'), '깬 스테이지만큼 무기가 풀려요 (주무기는 장착으로)');
+  // 판 재능 (생존 특공대만)
+  s2.gold = 1e6;
+  ok(M.act('surv', s2, 'tal', { k: 'reroll' }, Math.random, NOW).ok && M.stats('surv', s2).reroll === 2 && M.act('archer', M.fresh('archer', NOW), 'tal', { k: 'reroll' }, Math.random, NOW).why === 'bad', '다시 뽑기 재능 (궁수 던전에는 없어요)');
+  // 강화 대성공
+  const w = s2.items[0], lv0 = w.lv;
+  let r = M.act('surv', s2, 'up', { u: w.u, n: 1 }, seq(0.01), NOW);
+  ok(r.ok && w.lv === lv0 + 2 && r.out.great === 1 && r.out.buys === 1, `강화 대성공: 한 번 값으로 +2 (${lv0} → ${w.lv})`);
+  r = M.act('surv', s2, 'up', { u: w.u, n: 3 }, seq(0.9), NOW);
+  ok(r.ok && r.out.n === 3 && r.out.great === 0, '보통은 +1씩');
+  // 신화 · 주무기 등급
+  const m = { ...s2, items: [{ u: 1, id: 'blaster', r: 5, lv: 1 }], eq: { weapon: 1 } };
+  ok(M.RAR.length === 6 && M.RAR[5].n === '신화' && M.stats('surv', m).startLv === 5 && M.stats('surv', m).mainK === 1.45, '신화 무기: 판 시작 Lv5 · 주무기 피해 +45%');
+  // v1 → v2 옮기기 (v15 저장)
+  const old = { gold: 500, gem: 40, clear: 4, first: 0b1011, prog: [1, 1, 1, 1, 0.5, 0, 0, 0, 0, 0], items: [], eq: {}, tal: { atk: 3 } };
+  const v2 = M.norm('surv', old, NOW);
+  ok(v2.v === 2 && v2.clear === 4 && v2.best.slice(0, 5).join() === '2,2,2,2,0' && v2.fd[0] === 2 && v2.fd[2] === 0 && v2.fd[3] === 2 && v2.prog[4] === 0.5 && v2.gold === 500, `v15 저장 → v16 (깬 스테이지는 「중」 기록 · 첫 클리어 표시 그대로)`);
+}
+
 console.log('▶ 서버 (lib/meta.js)');
 (async () => {
   const acc = require('../lib/accounts')({
@@ -146,6 +191,7 @@ console.log('▶ 서버 (lib/meta.js)');
   r = await call(sp, 'meta:act', { g: 'surv', op: 'chest', a: { k: 'free' } });
   ok(r.ok && r.out.item && r.save.items.length === 3, '서버에서 상자 열기');
   ok((await call(sp, 'meta:start', { g: 'surv', s: 2 })).why === 'locked', '안 열린 스테이지는 시작 못 해요');
+  ok((await call(sp, 'meta:start', { g: 'surv', s: 1, d: 4 })).why === 'hell', '지옥은 「상」으로 깨기 전엔 hell');
   r = await call(sp, 'meta:start', { g: 'surv', s: 1 });
   ok(r.ok && r.id && r.stats.atk === 30, '판 시작 (능력치를 같이 줘요)');
   const id = r.id;
@@ -157,7 +203,7 @@ console.log('▶ 서버 (lib/meta.js)');
   users.get('p').meta.surv.run.at -= 330 * 1000;                      // 5분 반이 지났다고 치고
   r = await call(sp, 'meta:end', { g: 'surv', id: r.id, res: { t: 310, k: 1400, c: 50, clr: true } });
   const u = users.get('p');
-  ok(r.ok && r.rw.clr && u.meta.surv.clear === 1 && u.solo.surv && u.solo.surv.b === 1 && u.solo.surv.w === 1, `클리어 → 진행 · 순위 기록(${u.solo.surv && u.solo.surv.b}) · 승리`);
+  ok(r.ok && r.rw.clr && u.meta.surv.clear === 1 && u.solo.surv && u.solo.surv.b === 1002 && u.solo.surv.w === 1, `클리어 → 진행 · 순위 기록(${u.solo.surv && u.solo.surv.b}) · 승리`);
   ok(r.gain && r.gain.ok && r.gain.short, '15초 안에 또 끝낸 판은 경험치 없이 (다른 싱글 게임과 같아요)');
   ok(A.META_KEYS.has('surv') && A.META_KEYS.has('neon') && A.SOLO_KEYS.has('archer'), '키우기 게임 기록은 acct:solo 로 못 보내요 (META_KEYS)');
   const back = N(JSON.parse(JSON.stringify(u)));
